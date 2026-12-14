@@ -1,0 +1,63 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+
+# Environnements et secrets
+.env
+.env.*
+!.env.example
+secrets/
+credentials/
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+id_rsa
+id_ed25519
+
+# IDE et configuration personnelle
+.vscode/
+.idea/
+*.suo
+*.user
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Logs et fichiers temporaires
+*.log
+logs/
+tmp/
+temp/
+
+# Bases de donnees locales et sauvegardes
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.bak
+backups/
+
+# Fichiers systeme
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Fichiers generes
+htmlcov/
+.coverage
+dist/
+build/
+
+# Generated agent runtime files
+.github/modernize/.runtime/
