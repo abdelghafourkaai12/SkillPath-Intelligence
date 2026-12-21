@@ -1,140 +1,51 @@
+# SkillPath Intelligence
 
-# Recommandation intelligente de parcours de formation
+An intelligent learning-path recommendation platform that connects student competencies, educational formations, and career objectives.
 
-Application de recommandation de formations personnalisées à partir des compétences d'un étudiant, des prérequis pédagogiques et du métier ciblé.
+## Overview
 
-Le projet utilise MongoDB pour stocker les données documentaires et Neo4j pour représenter les relations entre étudiants, compétences, formations et métiers. Une API FastAPI expose les fonctionnalités et une interface Streamlit permet l'exploration interactive.
+SkillPath Intelligence identifies student skill gaps, recommends relevant training courses, and generates personalized learning paths based on career requirements and prerequisites.
 
-## Technologies
+## Validated Demo Dataset
 
-- Python 3.12+
-- FastAPI
-- MongoDB 7
-- Neo4j 5
-- Streamlit
-- Docker Compose
-- Pytest
+| Resource | Records |
+|---|---:|
+| Students | 917 |
+| Formations | 32 |
+| Career targets | 10 |
 
-## Architecture des données
+## Key Features
 
-### MongoDB
+- Student profiles and competency management.
+- Skill-gap detection.
+- Personalized formation recommendations.
+- Prerequisite-aware learning paths.
+- Learning-duration calculation.
+- MongoDB and Neo4j integration.
+- REST API with Swagger documentation.
+- Interactive React dashboard.
+- Three.js 3D observatory.
+- Streamlit data exploration.
 
-Quatre collections :
-- `formations`
-- `metiers`
-- `etudiants`
-- `competences`
+## Technology Stack
 
-Les collections utilisent des validateurs `$jsonSchema` et des index adaptés aux recherches.
+**Backend:** Python, FastAPI, PyMongo, Neo4j Driver, Streamlit.
 
-### Neo4j
+**Frontend:** React, TypeScript, Vite, Three.js, GSAP, Framer Motion, Axios.
 
-Cinq catégories de nœuds :
-- `Etudiant`
-- `Formation`
-- `Metier`
-- `Competence`
-- `Domaine`
+**Databases:** MongoDB, Neo4j.
 
-Les relations représentent les compétences possédées, les formations suivies, les prérequis et les compétences exigées par les métiers.
+## Demo Results
 
-## Prérequis
+A validated example generated a learning path containing six formations with a total estimated duration of 140 hours.
 
-- Python 3.12+
-- Docker Desktop avec Docker Compose
-- Git
+## Project Status
 
-## Installation
+Backend, recommendation workflow, database integration, automated tests, and frontend production build validated in the local development environment.
 
-Depuis la racine du projet :
+## Author
 
-```powershell
-Copy-Item .env.example .env
-```
+**Abdelghafour Kaaious**
 
-Configurez ensuite les paramètres de connexion dans `.env`, notamment `NEO4J_PASSWORD`.
-
-Démarrez les bases de données :
-
-```powershell
-docker compose up -d
-```
-
-Créez l'environnement Python :
-
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-```
-
-Initialisez les données :
-
-```powershell
-python scripts/seed.py
-python scripts/sync_neo4j.py
-```
-
-## Démarrage de l'API
-
-```powershell
-python -m uvicorn app.main:app --reload --port 8000
-```
-
-Documentation Swagger :
-
-http://localhost:8000/docs
-
-État de santé :
-
-http://localhost:8000/health
-
-## Interface Streamlit
-
-Dans un deuxième terminal :
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-streamlit run streamlit_app.py
-```
-
-L'interface utilise l'API disponible par défaut sur `http://localhost:8000`. La variable `API_URL` permet de modifier cette adresse.
-
-## Fonctionnalités
-
-- Consultation du catalogue de formations et des métiers.
-- Gestion des étudiants et de leurs compétences.
-- Détection des lacunes par rapport au métier ciblé.
-- Recommandation de formations selon les compétences manquantes.
-- Prise en compte des prérequis et de l'ordre pédagogique.
-- Calcul d'un parcours de formation et de sa durée.
-- Exploration des relations dans Neo4j.
-- Synchronisation MongoDB vers Neo4j avec `MERGE`.
-
-## Tests
-
-Exécutez les tests :
-
-```powershell
-pytest -q
-```
-
-## Scripts disponibles
-
-| Script | Description |
-|---|---|
-| `scripts/seed.py` | Génération des données de démonstration |
-| `scripts/sync_neo4j.py` | Synchronisation MongoDB vers Neo4j |
-| `scripts/queries_mongodb.py` | Requêtes MongoDB documentées |
-| `scripts/performance_mongodb.py` | Analyse des performances MongoDB |
-
-## Données de démonstration
-
-Le jeu de données est synthétique et reproductible. Le script de génération utilise des opérations `upsert` pour éviter les duplications lors de ses exécutions successives.
-
-## Configuration et sécurité
-
-- Ne jamais publier le fichier `.env`.
-- Utiliser `.env.example` comme modèle de configuration.
-- Ne pas intégrer de mots de passe ou de jetons réels dans le code source.
-- Les ports des bases de données sont destinés à un environnement local de démonstration.
+- GitHub: https://github.com/abdelghafourkaai12
+- LinkedIn: https://www.linkedin.com/in/abdelghafour-kaaious-302982372/
