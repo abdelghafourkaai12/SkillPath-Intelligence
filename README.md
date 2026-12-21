@@ -16,6 +16,44 @@ An intelligent learning-path recommendation platform that connects student compe
 
 SkillPath Intelligence identifies student skill gaps, recommends relevant training courses, and generates personalized learning paths based on career requirements and prerequisites.
 
+## Demo
+
+<p align="center"><img src="docs/screenshots/demo.gif" alt="SkillPath Intelligence demo" width="100%"></p>
+
+## A Tour of the Interface
+
+### Overview
+Key figures at a glance: learners, formations and career targets.
+
+![Overview](docs/screenshots/overview.png)
+
+### Students
+Search learners and see their current skills, completed formations and target career.
+
+![Students](docs/screenshots/students.png)
+
+### Learning Paths
+Pick a student to get an ordered roadmap with durations and skills covered.
+
+![Learning paths](docs/screenshots/learning-paths.png)
+
+<details>
+<summary><b>More screens: formations and careers</b></summary>
+
+![Formations](docs/screenshots/formations.png)
+![Careers](docs/screenshots/careers.png)
+
+</details>
+
+## How Recommendations Work
+
+1. **Skill gaps:** the target career's required levels are compared with the student's levels (Neo4j query).
+2. **Candidates:** formations teaching a missing skill are selected, excluding completed ones.
+3. **Prerequisites:** required formations are added first.
+4. **Path:** the planner greedily picks the formation covering the most remaining gaps, preferring the shortest on ties.
+
+The recommendations endpoint also explains each suggestion through the graph path student → career → skill ← formation.
+
 ## Validated Demo Dataset
 
 | Resource | Records |
