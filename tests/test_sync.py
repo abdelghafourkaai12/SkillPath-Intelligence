@@ -6,12 +6,34 @@ import pytest
 from app.services.sync import _prepare_data, sync_graph
 
 
+
 class FakeCollection:
     def __init__(self, documents):
         self.documents = documents
 
-    def find(self):
-        return self.documents
+    def find(self, query=None):
+        if not query:
+            return self.documents
+
+        results = self.documents
+
+        for field, condition in query.items():
+            if isinstance(condition, dict) and "$ne" in condition:
+                expected = condition["$ne"]
+                results = [
+                    document
+                    for document in results
+                    if document.get(field) != expected
+                ]
+            else:
+                results = [
+                    document
+                    for document in results
+                    if document.get(field) == condition
+                ]
+
+        return results
+
 
 
 class FakeDatabase:
