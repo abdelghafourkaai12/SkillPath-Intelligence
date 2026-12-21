@@ -1,0 +1,556 @@
+[
+  {
+    "code": "PY101",
+    "title": "Python pour débuter",
+    "description": "Parcours pratique en français : python pour débuter, avec exercices et cas concrets.",
+    "level": "Débutant",
+    "duration": 18,
+    "skills_taught": [
+      "Python",
+      "Git"
+    ],
+    "prerequisites": [],
+    "tags": [
+      "débutant",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "PY201",
+    "title": "Python appliqué aux données",
+    "description": "Parcours pratique en français : python appliqué aux données, avec exercices et cas concrets.",
+    "level": "Intermédiaire",
+    "duration": 24,
+    "skills_taught": [
+      "Pandas",
+      "NumPy"
+    ],
+    "prerequisites": [
+      "Python"
+    ],
+    "tags": [
+      "intermédiaire",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "PY301",
+    "title": "Python avancé",
+    "description": "Parcours pratique en français : python avancé, avec exercices et cas concrets.",
+    "level": "Avancé",
+    "duration": 30,
+    "skills_taught": [
+      "Python",
+      "API REST"
+    ],
+    "prerequisites": [
+      "PY201"
+    ],
+    "tags": [
+      "avancé",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "SQL101",
+    "title": "Fondamentaux de SQL",
+    "description": "Parcours pratique en français : fondamentaux de sql, avec exercices et cas concrets.",
+    "level": "Débutant",
+    "duration": 16,
+    "skills_taught": [
+      "SQL"
+    ],
+    "prerequisites": [],
+    "tags": [
+      "débutant",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "DATA201",
+    "title": "Statistiques pour la donnée",
+    "description": "Parcours pratique en français : statistiques pour la donnée, avec exercices et cas concrets.",
+    "level": "Intermédiaire",
+    "duration": 20,
+    "skills_taught": [
+      "Statistiques",
+      "Excel"
+    ],
+    "prerequisites": [
+      "SQL101"
+    ],
+    "tags": [
+      "intermédiaire",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "ML301",
+    "title": "Machine learning avec Python",
+    "description": "Parcours pratique en français : machine learning avec python, avec exercices et cas concrets.",
+    "level": "Avancé",
+    "duration": 32,
+    "skills_taught": [
+      "Machine learning"
+    ],
+    "prerequisites": [
+      "PY201",
+      "DATA201"
+    ],
+    "tags": [
+      "avancé",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "DL401",
+    "title": "Deep learning pratique",
+    "description": "Parcours pratique en français : deep learning pratique, avec exercices et cas concrets.",
+    "level": "Expert",
+    "duration": 36,
+    "skills_taught": [
+      "Deep learning"
+    ],
+    "prerequisites": [
+      "ML301"
+    ],
+    "tags": [
+      "expert",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "VIZ201",
+    "title": "Visualisation de données",
+    "description": "Parcours pratique en français : visualisation de données, avec exercices et cas concrets.",
+    "level": "Intermédiaire",
+    "duration": 18,
+    "skills_taught": [
+      "Visualisation de données",
+      "Tableau"
+    ],
+    "prerequisites": [
+      "SQL101"
+    ],
+    "tags": [
+      "intermédiaire",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "BI201",
+    "title": "Tableaux de bord Power BI",
+    "description": "Parcours pratique en français : tableaux de bord power bi, avec exercices et cas concrets.",
+    "level": "Intermédiaire",
+    "duration": 20,
+    "skills_taught": [
+      "Power BI"
+    ],
+    "prerequisites": [
+      "SQL101"
+    ],
+    "tags": [
+      "intermédiaire",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "ETL301",
+    "title": "Pipelines ETL modernes",
+    "description": "Parcours pratique en français : pipelines etl modernes, avec exercices et cas concrets.",
+    "level": "Avancé",
+    "duration": 28,
+    "skills_taught": [
+      "ETL"
+    ],
+    "prerequisites": [
+      "SQL101",
+      "PY201"
+    ],
+    "tags": [
+      "avancé",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "SPARK301",
+    "title": "Traitement distribué avec Spark",
+    "description": "Parcours pratique en français : traitement distribué avec spark, avec exercices et cas concrets.",
+    "level": "Avancé",
+    "duration": 32,
+    "skills_taught": [
+      "Spark"
+    ],
+    "prerequisites": [
+      "PY201",
+      "ETL301"
+    ],
+    "tags": [
+      "avancé",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "WEB101",
+    "title": "Créer des pages web",
+    "description": "Parcours pratique en français : créer des pages web, avec exercices et cas concrets.",
+    "level": "Débutant",
+    "duration": 20,
+    "skills_taught": [
+      "HTML",
+      "CSS"
+    ],
+    "prerequisites": [],
+    "tags": [
+      "débutant",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "JS101",
+    "title": "JavaScript essentiel",
+    "description": "Parcours pratique en français : javascript essentiel, avec exercices et cas concrets.",
+    "level": "Débutant",
+    "duration": 24,
+    "skills_taught": [
+      "JavaScript"
+    ],
+    "prerequisites": [
+      "WEB101"
+    ],
+    "tags": [
+      "débutant",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "TS201",
+    "title": "TypeScript pour le web",
+    "description": "Parcours pratique en français : typescript pour le web, avec exercices et cas concrets.",
+    "level": "Intermédiaire",
+    "duration": 20,
+    "skills_taught": [
+      "TypeScript"
+    ],
+    "prerequisites": [
+      "JS101"
+    ],
+    "tags": [
+      "intermédiaire",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "REACT301",
+    "title": "Applications avec React",
+    "description": "Parcours pratique en français : applications avec react, avec exercices et cas concrets.",
+    "level": "Avancé",
+    "duration": 28,
+    "skills_taught": [
+      "React"
+    ],
+    "prerequisites": [
+      "JS101",
+      "TS201"
+    ],
+    "tags": [
+      "avancé",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "NODE301",
+    "title": "Services backend Node.js",
+    "description": "Parcours pratique en français : services backend node.js, avec exercices et cas concrets.",
+    "level": "Avancé",
+    "duration": 28,
+    "skills_taught": [
+      "Node.js",
+      "API REST"
+    ],
+    "prerequisites": [
+      "JS101"
+    ],
+    "tags": [
+      "avancé",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "FAST301",
+    "title": "API performantes avec FastAPI",
+    "description": "Parcours pratique en français : api performantes avec fastapi, avec exercices et cas concrets.",
+    "level": "Intermédiaire",
+    "duration": 24,
+    "skills_taught": [
+      "FastAPI",
+      "API REST"
+    ],
+    "prerequisites": [
+      "PY101"
+    ],
+    "tags": [
+      "intermédiaire",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "DJANGO301",
+    "title": "Applications web avec Django",
+    "description": "Parcours pratique en français : applications web avec django, avec exercices et cas concrets.",
+    "level": "Intermédiaire",
+    "duration": 30,
+    "skills_taught": [
+      "Django"
+    ],
+    "prerequisites": [
+      "PY101",
+      "SQL101"
+    ],
+    "tags": [
+      "intermédiaire",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "JAVA101",
+    "title": "Programmation Java",
+    "description": "Parcours pratique en français : programmation java, avec exercices et cas concrets.",
+    "level": "Débutant",
+    "duration": 28,
+    "skills_taught": [
+      "Java"
+    ],
+    "prerequisites": [],
+    "tags": [
+      "débutant",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "SPRING301",
+    "title": "Microservices avec Spring",
+    "description": "Parcours pratique en français : microservices avec spring, avec exercices et cas concrets.",
+    "level": "Avancé",
+    "duration": 32,
+    "skills_taught": [
+      "Spring",
+      "API REST"
+    ],
+    "prerequisites": [
+      "JAVA101"
+    ],
+    "tags": [
+      "avancé",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "GIT101",
+    "title": "Git et travail collaboratif",
+    "description": "Parcours pratique en français : git et travail collaboratif, avec exercices et cas concrets.",
+    "level": "Débutant",
+    "duration": 12,
+    "skills_taught": [
+      "Git",
+      "Agile"
+    ],
+    "prerequisites": [],
+    "tags": [
+      "débutant",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "LINUX101",
+    "title": "Administration Linux",
+    "description": "Parcours pratique en français : administration linux, avec exercices et cas concrets.",
+    "level": "Débutant",
+    "duration": 24,
+    "skills_taught": [
+      "Linux",
+      "Réseaux"
+    ],
+    "prerequisites": [],
+    "tags": [
+      "débutant",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "DOCKER201",
+    "title": "Conteneurs avec Docker",
+    "description": "Parcours pratique en français : conteneurs avec docker, avec exercices et cas concrets.",
+    "level": "Intermédiaire",
+    "duration": 18,
+    "skills_taught": [
+      "Docker"
+    ],
+    "prerequisites": [
+      "LINUX101"
+    ],
+    "tags": [
+      "intermédiaire",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "KUBE301",
+    "title": "Orchestration Kubernetes",
+    "description": "Parcours pratique en français : orchestration kubernetes, avec exercices et cas concrets.",
+    "level": "Avancé",
+    "duration": 30,
+    "skills_taught": [
+      "Kubernetes"
+    ],
+    "prerequisites": [
+      "DOCKER201"
+    ],
+    "tags": [
+      "avancé",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "CICD301",
+    "title": "Automatisation CI/CD",
+    "description": "Parcours pratique en français : automatisation ci/cd, avec exercices et cas concrets.",
+    "level": "Avancé",
+    "duration": 22,
+    "skills_taught": [
+      "CI/CD"
+    ],
+    "prerequisites": [
+      "GIT101",
+      "DOCKER201"
+    ],
+    "tags": [
+      "avancé",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "TF301",
+    "title": "Infrastructure avec Terraform",
+    "description": "Parcours pratique en français : infrastructure avec terraform, avec exercices et cas concrets.",
+    "level": "Avancé",
+    "duration": 24,
+    "skills_taught": [
+      "Terraform"
+    ],
+    "prerequisites": [
+      "LINUX101"
+    ],
+    "tags": [
+      "avancé",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "AWS301",
+    "title": "Déployer sur AWS",
+    "description": "Parcours pratique en français : déployer sur aws, avec exercices et cas concrets.",
+    "level": "Avancé",
+    "duration": 28,
+    "skills_taught": [
+      "AWS"
+    ],
+    "prerequisites": [
+      "LINUX101",
+      "DOCKER201"
+    ],
+    "tags": [
+      "avancé",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "AZ301",
+    "title": "Services cloud Azure",
+    "description": "Parcours pratique en français : services cloud azure, avec exercices et cas concrets.",
+    "level": "Avancé",
+    "duration": 26,
+    "skills_taught": [
+      "Azure"
+    ],
+    "prerequisites": [
+      "LINUX101"
+    ],
+    "tags": [
+      "avancé",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "MONGO201",
+    "title": "Modélisation documentaire MongoDB",
+    "description": "Parcours pratique en français : modélisation documentaire mongodb, avec exercices et cas concrets.",
+    "level": "Intermédiaire",
+    "duration": 20,
+    "skills_taught": [
+      "MongoDB",
+      "Modélisation de données"
+    ],
+    "prerequisites": [
+      "SQL101"
+    ],
+    "tags": [
+      "intermédiaire",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "NEO301",
+    "title": "Bases graphe et Cypher",
+    "description": "Parcours pratique en français : bases graphe et cypher, avec exercices et cas concrets.",
+    "level": "Intermédiaire",
+    "duration": 24,
+    "skills_taught": [
+      "Neo4j",
+      "Cypher"
+    ],
+    "prerequisites": [
+      "SQL101"
+    ],
+    "tags": [
+      "intermédiaire",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "SEC301",
+    "title": "Sécurité applicative",
+    "description": "Parcours pratique en français : sécurité applicative, avec exercices et cas concrets.",
+    "level": "Avancé",
+    "duration": 26,
+    "skills_taught": [
+      "Sécurité"
+    ],
+    "prerequisites": [
+      "LINUX101",
+      "GIT101"
+    ],
+    "tags": [
+      "avancé",
+      "formation professionnelle"
+    ]
+  },
+  {
+    "code": "PROJ201",
+    "title": "Gestion de projet agile",
+    "description": "Parcours pratique en français : gestion de projet agile, avec exercices et cas concrets.",
+    "level": "Intermédiaire",
+    "duration": 16,
+    "skills_taught": [
+      "Gestion de projet",
+      "Communication"
+    ],
+    "prerequisites": [
+      "GIT101"
+    ],
+    "tags": [
+      "intermédiaire",
+      "formation professionnelle"
+    ]
+  }
+]

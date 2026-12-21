@@ -1,5 +1,5 @@
-﻿
-import { lazy, Suspense, useEffect, useState } from 'react'
+
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import {
   Activity,
   ArrowUpRight,
@@ -14,7 +14,6 @@ import {
   Network,
   Orbit,
   Search,
-  Settings2,
   Sparkles,
   Target,
   Users,
@@ -32,6 +31,21 @@ import { api, apiEndpoints } from './services/api'
 import './App.css'
 
 const ObservatoryScene = lazy(() => import('./components/3d/ObservatoryScene'))
+
+// If WebGL is unavailable, the 3D scene must not take the whole app down.
+class SceneErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    if (this.state.failed) {
+      return <LoadingState label="3D observatory unavailable on this device." />
+    }
+    return this.props.children
+  }
+}
+
 const StudentUniverse = lazy(() => import('./components/StudentUniverse'))
 const LearningPaths = lazy(() => import('./components/LearningPaths'))
 
@@ -59,7 +73,6 @@ const navigation = [
     items: [
       { label: 'Overview', path: '/', icon: LayoutDashboard },
       { label: 'Students', path: '/students', icon: Users },
-      { label: 'Skill intelligence', path: '/intelligence', icon: BrainCircuit },
     ],
   },
   {
@@ -162,10 +175,6 @@ function Sidebar({
             <strong>Learning, connected.</strong>
             <p>Turn educational data into meaningful opportunities.</p>
           </div>
-          <NavLink to="/settings" className="nav-link" onClick={onClose}>
-            <Settings2 size={17} />
-            <span>Settings</span>
-          </NavLink>
           <div className="sidebar-version">
             <span className="version-dot" />
             SKILLPATH INTELLIGENCE
@@ -190,7 +199,6 @@ function Topbar({
   const current = navigation.flatMap((group) => group.items).find((item) => item.path === location.pathname)
 
   const titles: Record<string, string> = {
-    '/settings': 'Settings',
     '/learning-paths': 'Learning paths',
     '/knowledge-graph': 'Knowledge graph',
   }
@@ -214,9 +222,6 @@ function Topbar({
           <span>{loading ? 'Connecting' : connected ? 'System online' : 'API offline'}</span>
         </div>
         <div className="topbar-divider" />
-        <button className="topbar-icon" aria-label="Search">
-          <Search size={18} />
-        </button>
         <div className="user-avatar" title="SkillPath workspace">SK</div>
       </div>
     </header>
@@ -256,7 +261,7 @@ function OverviewPage({
   loading: boolean
 }) {
   const stats = [
-    { label: 'Student profiles', value: metrics.students, icon: Users, note: 'Registered learners' },
+    { label: 'Active learners', value: metrics.students, icon: Users, note: 'Analysed in the graph' },
     { label: 'Available formations', value: metrics.formations, icon: GraduationCap, note: 'Learning catalogue' },
     { label: 'Career targets', value: metrics.metiers, icon: Target, note: 'Professional domains' },
   ]
@@ -329,7 +334,7 @@ function OverviewPage({
           </div>
           <div className="overview-scene">
             <Suspense fallback={<LoadingState label="Initializing 3D observatory..." />}>
-              <ObservatoryScene metrics={metrics} />
+              <SceneErrorBoundary><ObservatoryScene metrics={metrics} /></SceneErrorBoundary>
             </Suspense>
           </div>
           <div className="panel-footnote">
@@ -505,32 +510,131 @@ function CataloguePage({ type }: { type: 'formations' | 'careers' }) {
   )
 }
 
-function ComingSoonPage({
-  title,
-  eyebrow,
-  description,
-  icon: Icon,
-}: {
-  title: string
-  eyebrow: string
-  description: string
-  icon: typeof BrainCircuit
-}) {
+type GraphNode = {
+  id: string
+  labels: string[]
+  properties: Record<string, unknown>
+}
+
+type GraphEdge = {
+  id: string
+  type: string
+  source: string
+  target: string
+}
+
+function KnowledgeGraphPage() {
+  const [students, setStudents] = useState<RecordItem[]>([])
+  const [selectedId, setSelectedId] = useState('')
+  const [nodes, setNodes] = useState<GraphNode[]>([])
+  const [edges, setEdges] = useState<GraphEdge[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    api.get(apiEndpoints.activeStudents)
+      .then((response) => {
+        if (!active) return
+        const records = getArray(response.data)
+        setStudents(records)
+        setSelectedId(String(records[0]?.id ?? ''))
+      })
+      .catch(() => { if (active) setError(true) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    if (!selectedId) return
+    let active = true
+    setLoading(true)
+    setError(false)
+    api.get(apiEndpoints.studentGraph(selectedId))
+      .then((response) => {
+        if (!active) return
+        setNodes(response.data.nodes ?? [])
+        setEdges(response.data.edges ?? [])
+      })
+      .catch(() => { if (active) setError(true) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [selectedId])
+
+  const nodeName = (node: GraphNode) =>
+    String(node.properties.title ?? node.properties.name ?? node.properties.nom ??
+           node.properties.code ?? node.labels[0] ?? node.id)
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  const groups = nodes.reduce<Record<string, GraphNode[]>>((acc, node) => {
+    const label = node.labels[0] ?? 'Node'
+    acc[label] = [...(acc[label] ?? []), node]
+    return acc
+  }, {})
+
   return (
     <div className="page-content">
-      <PageHeading eyebrow={eyebrow} title={title} description={description} />
-      <div className="module-intro">
-        <div className="module-intro-icon"><Icon size={30} /></div>
-        <span className="section-eyebrow">SKILLPATH INTELLIGENCE</span>
-        <h2>This module is being connected.</h2>
-        <p>
-          The workspace navigation is ready. This module will be connected to the existing
-          recommendation and knowledge graph services in the next implementation step.
-        </p>
+      <PageHeading
+        eyebrow="CONNECTED KNOWLEDGE"
+        title="Knowledge graph."
+        description="Everything connected to one active learner in Neo4j: skills, completed formations and career target."
+      />
+      <div className="catalogue-toolbar">
+        <select
+          aria-label="Select student"
+          value={selectedId}
+          onChange={(event) => setSelectedId(event.target.value)}
+          disabled={students.length === 0}
+        >
+          {students.map((student) => (
+            <option key={String(student.id)} value={String(student.id)}>
+              {getName(student)}
+            </option>
+          ))}
+        </select>
+        <span className="catalogue-count">
+          {loading ? 'Loading...' : `${nodes.length} nodes · ${edges.length} relationships`}
+        </span>
       </div>
+      {loading ? (
+        <LoadingState label="Loading graph..." />
+      ) : error ? (
+        <div className="empty-state">
+          <Activity size={25} />
+          <h3>Could not load the graph</h3>
+          <p>Check the backend and Neo4j synchronization, then try again.</p>
+        </div>
+      ) : (
+        <>
+          <section className="catalogue-grid">
+            {Object.entries(groups).map(([label, items]) => (
+              <article className="catalogue-card" key={label}>
+                <div className="catalogue-card-top">
+                  <span className="catalogue-card-icon"><Network size={20} /></span>
+                  <span className="catalogue-number">{items.length}</span>
+                </div>
+                <h3>{label}</h3>
+                <p>{items.map(nodeName).join(' · ')}</p>
+              </article>
+            ))}
+          </section>
+          <section className="catalogue-grid">
+            {edges.map((edge) => (
+              <article className="catalogue-card" key={edge.id}>
+                <h3>{edge.type}</h3>
+                <p>
+                  {byId.get(edge.source) ? nodeName(byId.get(edge.source)!) : edge.source}
+                  {' → '}
+                  {byId.get(edge.target) ? nodeName(byId.get(edge.target)!) : edge.target}
+                </p>
+              </article>
+            ))}
+          </section>
+        </>
+      )}
     </div>
   )
 }
+
 
 function AppLayout({
   metrics,
@@ -551,32 +655,12 @@ function AppLayout({
         <Routes>
           <Route path="/" element={<OverviewPage metrics={metrics} connected={connected} loading={loading} />} />
           <Route path="/students" element={<StudentsPage />} />
-          <Route path="/intelligence" element={<StudentsPage />} />
+          <Route path="/intelligence" element={<Navigate to="/students" replace />} />
           <Route path="/formations" element={<CataloguePage type="formations" />} />
           <Route path="/careers" element={<CataloguePage type="careers" />} />
           <Route path="/learning-paths" element={<LearningPaths />} />
-          <Route
-            path="/knowledge-graph"
-            element={
-              <ComingSoonPage
-                eyebrow="CONNECTED KNOWLEDGE"
-                title="Knowledge graph."
-                description="Explore relationships between students, skills, formations and professional domains."
-                icon={Network}
-              />
-            }
-          />
-          <Route
-            path="/settings"
-            element={
-              <ComingSoonPage
-                eyebrow="WORKSPACE PREFERENCES"
-                title="Settings."
-                description="Workspace configuration and platform preferences."
-                icon={Settings2}
-              />
-            }
-          />
+          <Route path="/knowledge-graph" element={<KnowledgeGraphPage />} />
+          <Route path="/settings" element={<Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         <footer className="app-footer">
@@ -604,7 +688,7 @@ function App() {
       try {
         const [health, students, formations, metiers] = await Promise.all([
           api.get(apiEndpoints.health),
-          api.get(apiEndpoints.students),
+          api.get(apiEndpoints.activeStudents),
           api.get(apiEndpoints.formations),
           api.get(apiEndpoints.metiers),
         ])

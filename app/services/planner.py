@@ -121,6 +121,11 @@ def full_learning_path(gaps: list[dict], formations: list[dict], student: dict) 
     skills = set(skill_levels(student))
     completed = set(student.get("completed_formations", []))
     uncovered = {gap["competence"] for gap in gaps}
+    # Une formation déjà terminée couvre ses compétences : on ne la
+    # recommande pas une deuxième fois.
+    for course in formations:
+        if course["code"] in completed:
+            uncovered.difference_update(course.get("skills_taught", []))
     selected: dict[str, dict] = {}
 
     while uncovered:
@@ -144,5 +149,8 @@ def full_learning_path(gaps: list[dict], formations: list[dict], student: dict) 
             if item["code"] not in completed:
                 selected[item["code"]] = item
                 skills.update(item.get("skills_taught", []))
+                # Les prérequis enseignent aussi des compétences : elles
+                # comptent comme couvertes, pas seulement la cible directe.
+                uncovered.difference_update(item.get("skills_taught", []))
         uncovered.difference_update(covered)
     return list(selected.values())

@@ -47,6 +47,8 @@ class EtudiantCreate(BaseModel):
     current_skills: list[StudentSkill] = Field(default_factory=list)
     completed_formations: list[str] = Field(default_factory=list)
     target_metier: str
+    statut: str = "actif"
+    graph_enabled: bool = True
 
 
 class Etudiant(EtudiantCreate):

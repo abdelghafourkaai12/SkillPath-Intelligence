@@ -1,0 +1,300 @@
+[
+  {
+    "code": "DATA_SCI",
+    "title": "Data Scientist",
+    "description": "Compétences et missions principales du métier de data scientist.",
+    "required_skills": [
+      {
+        "name": "Python",
+        "level": 3
+      },
+      {
+        "name": "Statistiques",
+        "level": 4
+      },
+      {
+        "name": "Machine learning",
+        "level": 5
+      },
+      {
+        "name": "SQL",
+        "level": 3
+      },
+      {
+        "name": "Pandas",
+        "level": 4
+      },
+      {
+        "name": "Visualisation de données",
+        "level": 5
+      }
+    ]
+  },
+  {
+    "code": "DATA_ENG",
+    "title": "Data Engineer",
+    "description": "Compétences et missions principales du métier de data engineer.",
+    "required_skills": [
+      {
+        "name": "Python",
+        "level": 3
+      },
+      {
+        "name": "SQL",
+        "level": 4
+      },
+      {
+        "name": "ETL",
+        "level": 5
+      },
+      {
+        "name": "Spark",
+        "level": 3
+      },
+      {
+        "name": "Docker",
+        "level": 4
+      },
+      {
+        "name": "AWS",
+        "level": 5
+      }
+    ]
+  },
+  {
+    "code": "DEVOPS",
+    "title": "Ingénieur DevOps",
+    "description": "Compétences et missions principales du métier de ingénieur devops.",
+    "required_skills": [
+      {
+        "name": "Linux",
+        "level": 3
+      },
+      {
+        "name": "Docker",
+        "level": 4
+      },
+      {
+        "name": "Kubernetes",
+        "level": 5
+      },
+      {
+        "name": "CI/CD",
+        "level": 3
+      },
+      {
+        "name": "Terraform",
+        "level": 4
+      },
+      {
+        "name": "Réseaux",
+        "level": 5
+      }
+    ]
+  },
+  {
+    "code": "WEB_FRONT",
+    "title": "Développeur Web Frontend",
+    "description": "Compétences et missions principales du métier de développeur web frontend.",
+    "required_skills": [
+      {
+        "name": "HTML",
+        "level": 3
+      },
+      {
+        "name": "CSS",
+        "level": 4
+      },
+      {
+        "name": "JavaScript",
+        "level": 5
+      },
+      {
+        "name": "TypeScript",
+        "level": 3
+      },
+      {
+        "name": "React",
+        "level": 4
+      },
+      {
+        "name": "Git",
+        "level": 5
+      }
+    ]
+  },
+  {
+    "code": "WEB_BACK",
+    "title": "Développeur Web Backend",
+    "description": "Compétences et missions principales du métier de développeur web backend.",
+    "required_skills": [
+      {
+        "name": "Python",
+        "level": 3
+      },
+      {
+        "name": "API REST",
+        "level": 4
+      },
+      {
+        "name": "FastAPI",
+        "level": 5
+      },
+      {
+        "name": "SQL",
+        "level": 3
+      },
+      {
+        "name": "Docker",
+        "level": 4
+      },
+      {
+        "name": "Sécurité",
+        "level": 5
+      }
+    ]
+  },
+  {
+    "code": "CLOUD",
+    "title": "Architecte Cloud",
+    "description": "Compétences et missions principales du métier de architecte cloud.",
+    "required_skills": [
+      {
+        "name": "AWS",
+        "level": 3
+      },
+      {
+        "name": "Azure",
+        "level": 4
+      },
+      {
+        "name": "Terraform",
+        "level": 5
+      },
+      {
+        "name": "Réseaux",
+        "level": 3
+      },
+      {
+        "name": "Sécurité",
+        "level": 4
+      },
+      {
+        "name": "Kubernetes",
+        "level": 5
+      }
+    ]
+  },
+  {
+    "code": "BI",
+    "title": "Analyste Business Intelligence",
+    "description": "Compétences et missions principales du métier de analyste business intelligence.",
+    "required_skills": [
+      {
+        "name": "SQL",
+        "level": 3
+      },
+      {
+        "name": "Power BI",
+        "level": 4
+      },
+      {
+        "name": "Tableau",
+        "level": 5
+      },
+      {
+        "name": "Excel",
+        "level": 3
+      },
+      {
+        "name": "Visualisation de données",
+        "level": 4
+      }
+    ]
+  },
+  {
+    "code": "JAVA_DEV",
+    "title": "Développeur Java",
+    "description": "Compétences et missions principales du métier de développeur java.",
+    "required_skills": [
+      {
+        "name": "Java",
+        "level": 3
+      },
+      {
+        "name": "Spring",
+        "level": 4
+      },
+      {
+        "name": "API REST",
+        "level": 5
+      },
+      {
+        "name": "SQL",
+        "level": 3
+      },
+      {
+        "name": "Git",
+        "level": 4
+      }
+    ]
+  },
+  {
+    "code": "DBA",
+    "title": "Administrateur de bases de données",
+    "description": "Compétences et missions principales du métier de administrateur de bases de données.",
+    "required_skills": [
+      {
+        "name": "SQL",
+        "level": 3
+      },
+      {
+        "name": "MongoDB",
+        "level": 4
+      },
+      {
+        "name": "Modélisation de données",
+        "level": 5
+      },
+      {
+        "name": "Linux",
+        "level": 3
+      },
+      {
+        "name": "Sécurité",
+        "level": 4
+      }
+    ]
+  },
+  {
+    "code": "ML_ENG",
+    "title": "Ingénieur Machine Learning",
+    "description": "Compétences et missions principales du métier de ingénieur machine learning.",
+    "required_skills": [
+      {
+        "name": "Python",
+        "level": 3
+      },
+      {
+        "name": "Machine learning",
+        "level": 4
+      },
+      {
+        "name": "Deep learning",
+        "level": 5
+      },
+      {
+        "name": "Docker",
+        "level": 3
+      },
+      {
+        "name": "AWS",
+        "level": 4
+      },
+      {
+        "name": "Statistiques",
+        "level": 5
+      }
+    ]
+  }
+]

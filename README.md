@@ -1,118 +1,142 @@
-<p align="center"><img src="docs/banner.svg" alt="SkillPath Intelligence" width="100%"></p>
+<p align="center">
+  <img src="docs/banner.svg" alt="SkillPath Intelligence" width="100%">
+</p>
 
 <p align="center">
-<img src="https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white" alt="Python">
-<img src="https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white" alt="FastAPI">
-<img src="https://img.shields.io/badge/React-20232A?logo=react" alt="React">
-<img src="https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white" alt="MongoDB">
-<img src="https://img.shields.io/badge/Neo4j-4581C3?logo=neo4j&logoColor=white" alt="Neo4j">
+  <img src="https://img.shields.io/badge/Python-FastAPI-3776AB?logo=python&logoColor=white" alt="Python / FastAPI">
+  <img src="https://img.shields.io/badge/React-TypeScript-20232A?logo=react&logoColor=61DAFB" alt="React / TypeScript">
+  <img src="https://img.shields.io/badge/MongoDB-documents-47A248?logo=mongodb&logoColor=white" alt="MongoDB">
+  <img src="https://img.shields.io/badge/Neo4j-graphe-4581C3?logo=neo4j&logoColor=white" alt="Neo4j">
 </p>
 
 # SkillPath Intelligence
 
-An intelligent learning-path recommendation platform that connects student competencies, educational formations, and career objectives.
+Recommandation intelligente de parcours de formation : à partir des
+compétences d'un étudiant et du métier qu'il vise, le système détecte ses
+lacunes, recommande des formations qui respectent les prérequis, génère un
+parcours ordonné et explique chaque recommandation par un chemin dans le
+graphe.
 
-## Overview
+Projet NoSQL (documents et graphes) : **MongoDB** stocke les données métier
+riches et variables, **Neo4j** exploite les relations, les chemins et les
+recommandations. La justification de chaque choix, comparée au modèle
+relationnel, est dans
+[`docs/justification_modeles.md`](docs/justification_modeles.md).
 
-SkillPath Intelligence identifies student skill gaps, recommends relevant training courses, and generates personalized learning paths based on career requirements and prerequisites.
 
-## Demo
+## Aperçu de l'interface
 
-<p align="center"><img src="docs/screenshots/demo.gif" alt="SkillPath Intelligence demo" width="100%"></p>
+### Vue d'ensemble
+412 apprenants actifs analysés, 32 formations, 10 métiers cibles.
 
-## A Tour of the Interface
+![Vue d'ensemble](docs/screenshots/overview.png)
 
-### Overview
-Key figures at a glance: learners, formations and career targets.
+### Étudiants et intelligence
+Profil, compétences, lacunes, recommandations expliquées et parcours.
 
-![Overview](docs/screenshots/overview.png)
+![Étudiants](docs/screenshots/students.png)
 
-### Students
-Search learners and see their current skills, completed formations and target career.
+### Parcours d'apprentissage
+Exemple vérifié : Camille Martin, cible Data Scientist, 6 lacunes,
+parcours de 5 formations en 110 h.
 
-![Students](docs/screenshots/students.png)
+![Parcours](docs/screenshots/learning-paths.png)
 
-### Learning Paths
-Pick a student to get an ordered roadmap with durations and skills covered.
+### Graphe de connaissances
+Tout ce qui est relié à un apprenant dans Neo4j : nœuds et relations.
 
-![Learning paths](docs/screenshots/learning-paths.png)
+![Graphe de connaissances](docs/screenshots/knowledge-graph.png)
 
-<details>
-<summary><b>More screens: formations and careers</b></summary>
+**Autres écrans : formations et métiers**
 
 ![Formations](docs/screenshots/formations.png)
-![Careers](docs/screenshots/careers.png)
+![Métiers](docs/screenshots/careers.png)
 
-</details>
+## Comment la recommandation fonctionne
 
-## How Recommendations Work
+1. **Lacunes** : les niveaux exigés par le métier cible sont comparés aux
+   niveaux de l'étudiant (requête Cypher, Neo4j fait foi).
+2. **Candidates** : les formations qui enseignent une compétence manquante,
+   hors formations déjà terminées.
+3. **Prérequis** : tri topologique du graphe des prérequis, cycles détectés,
+   formation fournisseur insérée quand le prérequis est une compétence.
+4. **Parcours** : couverture gloutonne des lacunes restantes, formation la
+   plus courte en cas d'égalité.
+5. **Explication** : chaque recommandation est justifiée par le chemin
+   étudiant → métier → compétence ← formation.
 
-1. **Skill gaps:** the target career's required levels are compared with the student's levels (Neo4j query).
-2. **Candidates:** formations teaching a missing skill are selected, excluding completed ones.
-3. **Prerequisites:** required formations are added first.
-4. **Path:** the planner greedily picks the formation covering the most remaining gaps, preferring the shortest on ties.
+Quatre algorithmes de graphes sont implémentés et comparés, avec des
+mesures réelles sur les 412 étudiants actifs, dans
+[`docs/algorithmes.md`](docs/algorithmes.md) : tri topologique, couverture
+gloutonne, centralité de degré des compétences, similarité de Jaccard entre
+étudiants, plus un plus court chemin BFS dans les prérequis.
 
-The recommendations endpoint also explains each suggestion through the graph path student → career → skill ← formation.
+## Données
 
-## Validated Demo Dataset
+Jeu synthétique déterministe, livré en JSON dans [`data/`](data/) :
 
-| Resource | Records |
+| Élément | Nombre |
 |---|---:|
-| Students | 917 |
-| Formations | 32 |
-| Career targets | 10 |
+| Documents MongoDB (917 étudiants, 32 formations, 10 métiers, 41 compétences) | 1 000 |
+| Nœuds Neo4j (412 étudiants actifs, 32 formations, 10 métiers, 41 compétences, 5 domaines) | 500 |
+| Relations Neo4j (8 types) | 1 941 |
 
-## Key Features
+Les 505 étudiants archivés restent dans MongoDB sans être projetés dans le
+graphe ; l'interface n'analyse que les 412 actifs. Validation et limites
+dans [`docs/evaluation.md`](docs/evaluation.md).
 
-- Student profiles and competency management.
-- Skill-gap detection.
-- Personalized formation recommendations.
-- Prerequisite-aware learning paths.
-- Learning-duration calculation.
-- MongoDB and Neo4j integration.
-- REST API with Swagger documentation.
-- Interactive React dashboard.
-- Three.js 3D observatory.
-- Streamlit data exploration.
+## Conformité au cahier des charges
 
-## Technology Stack
+| Exigence | Réalisation |
+|---|---|
+| Justification des modèles | [`docs/justification_modeles.md`](docs/justification_modeles.md), comparaison par besoin |
+| MongoDB : 4 collections, `$jsonSchema` | `etudiants`, `formations`, `metiers`, `competences`, validateurs stricts |
+| Neo4j : 5 nœuds, 5 relations | 5 catégories, 8 types de relations |
+| Volume : 1 000 documents, 500 nœuds, 1 500 relations | 1 000 / 500 / 1 941 |
+| Intégrité | Index uniques MongoDB, contraintes et index Neo4j |
+| Données JSON ou CSV | [`data/*.json`](data/), import rejouable |
+| Synchronisation rejouable | `scripts/sync_neo4j.py`, `MERGE`, une transaction |
+| 8 requêtes MongoDB, 3 agrégations | 9 requêtes, 4 agrégations (`$lookup`, `$unwind`, `$group`, `$facet`) |
+| 10 requêtes Cypher documentées | 12 requêtes dans [`scripts/queries_cypher.cypher`](scripts/queries_cypher.cypher) |
+| 2 algorithmes de graphes + comparaison | [`docs/algorithmes.md`](docs/algorithmes.md), mesures sur 412 étudiants |
+| Performance avant / après index | Scripts `explain` et `PROFILE`, procédure dans [`docs/performance.md`](docs/performance.md) |
+| Application Python, interface | FastAPI + React, explorateur Streamlit |
+| Évaluation et limites | [`docs/evaluation.md`](docs/evaluation.md) |
 
-**Backend:** Python, FastAPI, PyMongo, Neo4j Driver, Streamlit.
+## Stack technique
 
-**Frontend:** React, TypeScript, Vite, Three.js, GSAP, Framer Motion, Axios.
+- **Backend** : Python, FastAPI, PyMongo, driver Neo4j, Streamlit.
+- **Frontend** : React, TypeScript, Vite, Three.js, GSAP, Framer Motion, Axios.
+- **Bases** : MongoDB 7, Neo4j 5 (Docker Compose).
 
-**Databases:** MongoDB, Neo4j.
-
-## How It Works
-
-```mermaid
-flowchart LR
-  UI[React / Streamlit] --> API[FastAPI]
-  API --> M[(MongoDB)]
-  API --> N[(Neo4j)]
-  M -- sync --> N
+```
+React / Streamlit ──> FastAPI ──> MongoDB (source de vérité)
+                          │
+                          └────> Neo4j (projection graphe, synchronisée)
 ```
 
-## Getting Started
+## Installation et exécution
 
-Requirements: Python 3, Node.js and Docker.
+Prérequis : Python 3, Node.js et Docker.
 
 ```bash
 git clone https://github.com/abdelghafourkaai12/SkillPath-Intelligence.git
 cd SkillPath-Intelligence
-cp .env.example .env          # set NEO4J_PASSWORD
-docker compose up -d
+cp .env.example .env          # définir NEO4J_PASSWORD
+docker compose up -d          # MongoDB + Neo4j
+
 python -m venv .venv
-source .venv/bin/activate     # Windows: .venv\Scripts\activate
+source .venv/bin/activate     # Windows : .venv\Scripts\activate
 pip install -r requirements.txt
-python scripts/seed.py
-python scripts/sync_neo4j.py
+
+python scripts/seed.py        # ou : python scripts/import_data.py (JSON)
+python scripts/sync_neo4j.py  # projection MongoDB -> Neo4j
 uvicorn app.main:app --reload
 ```
 
-Swagger UI: http://localhost:8000/docs
+API et documentation Swagger : http://localhost:8000/docs
 
-In a second terminal:
+Dans un second terminal :
 
 ```bash
 cd frontend
@@ -120,18 +144,29 @@ npm install
 npm run dev
 ```
 
-Optional data explorer: `streamlit run streamlit_app.py`
+Interface : http://localhost:5173 — explorateur de données optionnel :
+`streamlit run streamlit_app.py`.
 
 ## API
 
-| Method | Endpoint | Description |
+| Méthode | Endpoint | Description |
 |---|---|---|
-| GET, POST | `/etudiants`, `/formations`, `/metiers` | List and create |
-| GET, PUT, DELETE | `/{resource}/{id}` | Read, update, delete |
-| GET | `/etudiants/{id}/lacunes` | Skill gaps |
-| GET | `/etudiants/{id}/recommandations` | Recommended courses |
-| GET | `/etudiants/{id}/parcours` | Learning path |
-| GET | `/graph/etudiants/{id}` | Student graph |
+| GET, POST | `/etudiants`, `/formations`, `/metiers` | Liste et création (`/etudiants?statut=actif` pour les actifs) |
+| GET, PUT, DELETE | `/{ressource}/{id}` | Lecture, mise à jour, suppression |
+| GET | `/etudiants/{id}/lacunes` | Lacunes de compétences |
+| GET | `/etudiants/{id}/recommandations` | Formations recommandées et explications |
+| GET | `/etudiants/{id}/parcours` | Parcours d'apprentissage ordonné |
+| GET | `/graph/etudiants/{id}` | Graphe de l'étudiant |
+
+## Requêtes, algorithmes et performance
+
+```bash
+python scripts/queries_mongodb.py       # 9 requêtes MongoDB documentées
+python scripts/queries_neo4j.py         # 12 requêtes Cypher documentées
+python scripts/performance_mongodb.py   # explain avant / après index
+python scripts/performance_neo4j.py     # PROFILE avant / après index
+python scripts/export_data.py           # régénère data/*.json
+```
 
 ## Tests
 
@@ -139,17 +174,31 @@ Optional data explorer: `streamlit run streamlit_app.py`
 pytest
 ```
 
-## Demo Results
+13 tests : planification et prérequis, synchronisation, centralité,
+similarité, plus court chemin et couverture des lacunes.
 
-A validated example generated a learning path containing six formations with a total estimated duration of 140 hours.
+## Structure du projet
 
-## Project Status
+```
+app/          API FastAPI : routers, services, modèles, requêtes Cypher
+frontend/     Interface React + TypeScript
+data/         Jeux de données JSON (4 collections)
+scripts/      Seed, import/export, synchronisation, requêtes, performance
+docs/         Justification, algorithmes, évaluation, performance, captures
+tests/        Tests automatisés
+```
 
-Backend, recommendation workflow, database integration, automated tests, and frontend production build validated in the local development environment.
+## Limites
 
-## Author
+Niveau de sortie des formations non modélisé, synchronisation manuelle
+(MongoDB source de vérité), données synthétiques, API sans authentification
+pensée pour la démonstration locale. Détail dans
+[`docs/evaluation.md`](docs/evaluation.md).
 
-**Abdelghafour Kaaious**
+## Auteurs
 
-- GitHub: https://github.com/abdelghafourkaai12
-- LinkedIn: https://www.linkedin.com/in/abdelghafour-kaaious-302982372/
+- **Abdelghafour Kaaious** — propriétaire du dépôt :
+  [github.com/abdelghafourkaai12](https://github.com/abdelghafourkaai12) ·
+  [LinkedIn](https://www.linkedin.com/in/abdelghafour-kaaious-302982372/)
+- **Achraf Fahmi** — collaborateur :
+  [github.com/achraffahmi26-rgb](https://github.com/achraffahmi26-rgb)

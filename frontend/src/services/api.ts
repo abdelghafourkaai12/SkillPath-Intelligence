@@ -1,4 +1,4 @@
-﻿import axios from 'axios'
+import axios from 'axios'
 
 export const api = axios.create({
   baseURL: '/backend',
@@ -11,6 +11,7 @@ export const api = axios.create({
 export const apiEndpoints = {
   health: '/health',
   students: '/etudiants',
+  activeStudents: '/etudiants?statut=actif',
   formations: '/formations',
   metiers: '/metiers',
   recommendations: (id: string) => `/etudiants/${id}/recommandations`,

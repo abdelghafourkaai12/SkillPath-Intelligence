@@ -20,8 +20,9 @@ def get_by_id(collection: Collection, item_id: str) -> dict:
     return serialize(document)
 
 
-def list_items(collection: Collection) -> list[dict]:
-    return [serialize(document) for document in collection.find().sort("_id", 1)]
+def list_items(collection: Collection, statut: str | None = None) -> list[dict]:
+    query = {"statut": statut} if statut else {}
+    return [serialize(document) for document in collection.find(query).sort("_id", 1)]
 
 
 def create_item(collection: Collection, payload: dict) -> dict:

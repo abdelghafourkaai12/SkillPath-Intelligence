@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   BookOpen,
   CheckCircle2,
@@ -54,6 +54,7 @@ function LearningPaths() {
   const [studentsLoading, setStudentsLoading] = useState(true)
   const [pathLoading, setPathLoading] = useState(false)
   const [error, setError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -63,7 +64,7 @@ function LearningPaths() {
       setError('')
 
       try {
-        const response = await api.get(apiEndpoints.students)
+        const response = await api.get(apiEndpoints.activeStudents)
         const records = readArray<Record<string, unknown>>(response.data)
         const parsed = records
           .map((item) => ({
@@ -113,7 +114,7 @@ function LearningPaths() {
 
     void loadPath()
     return () => { active = false }
-  }, [selectedId])
+  }, [selectedId, reloadKey])
 
   const selectedStudent = students.find((student) => student.id === selectedId)
 
@@ -154,7 +155,7 @@ function LearningPaths() {
       {error && (
         <div className="learning-paths-state learning-paths-error" role="alert">
           <p>{error}</p>
-          <button type="button" onClick={() => setSelectedId((current) => current)}>
+          <button type="button" onClick={() => setReloadKey((key) => key + 1)}>
             <RefreshCw size={14} /> Retry
           </button>
         </div>

@@ -16,8 +16,9 @@ def _crud_routes(path: str, collection_name: str, model, response_model):
     child = APIRouter(prefix=path, tags=[collection_name])
 
     @child.get("", response_model=list[response_model])
-    def list_route(database: Database = Depends(mongo_dependency)):
-        return list_items(database[collection_name])
+    def list_route(statut: str | None = None, database: Database = Depends(mongo_dependency)):
+        # Filtre optionnel (étudiants actifs/archivés) : /etudiants?statut=actif
+        return list_items(database[collection_name], statut=statut)
 
     @child.post("", status_code=status.HTTP_201_CREATED, response_model=response_model)
     def create_route(payload: model, database: Database = Depends(mongo_dependency)):

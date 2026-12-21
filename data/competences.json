@@ -1,0 +1,207 @@
+[
+  {
+    "name": "Deep learning",
+    "domain": "Data & IA",
+    "description": "Compétence du domaine data & ia : Deep learning."
+  },
+  {
+    "name": "ETL",
+    "domain": "Data & IA",
+    "description": "Compétence du domaine data & ia : ETL."
+  },
+  {
+    "name": "Excel",
+    "domain": "Data & IA",
+    "description": "Compétence du domaine data & ia : Excel."
+  },
+  {
+    "name": "Machine learning",
+    "domain": "Data & IA",
+    "description": "Compétence du domaine data & ia : Machine learning."
+  },
+  {
+    "name": "NumPy",
+    "domain": "Data & IA",
+    "description": "Compétence du domaine data & ia : NumPy."
+  },
+  {
+    "name": "Pandas",
+    "domain": "Data & IA",
+    "description": "Compétence du domaine data & ia : Pandas."
+  },
+  {
+    "name": "Power BI",
+    "domain": "Data & IA",
+    "description": "Compétence du domaine data & ia : Power BI."
+  },
+  {
+    "name": "Python",
+    "domain": "Data & IA",
+    "description": "Compétence du domaine data & ia : Python."
+  },
+  {
+    "name": "SQL",
+    "domain": "Data & IA",
+    "description": "Compétence du domaine data & ia : SQL."
+  },
+  {
+    "name": "Spark",
+    "domain": "Data & IA",
+    "description": "Compétence du domaine data & ia : Spark."
+  },
+  {
+    "name": "Statistiques",
+    "domain": "Data & IA",
+    "description": "Compétence du domaine data & ia : Statistiques."
+  },
+  {
+    "name": "Tableau",
+    "domain": "Data & IA",
+    "description": "Compétence du domaine data & ia : Tableau."
+  },
+  {
+    "name": "Visualisation de données",
+    "domain": "Data & IA",
+    "description": "Compétence du domaine data & ia : Visualisation de données."
+  },
+  {
+    "name": "API REST",
+    "domain": "Développement",
+    "description": "Compétence du domaine développement : API REST."
+  },
+  {
+    "name": "Agile",
+    "domain": "Développement",
+    "description": "Compétence du domaine développement : Agile."
+  },
+  {
+    "name": "CSS",
+    "domain": "Développement",
+    "description": "Compétence du domaine développement : CSS."
+  },
+  {
+    "name": "Communication",
+    "domain": "Développement",
+    "description": "Compétence du domaine développement : Communication."
+  },
+  {
+    "name": "Django",
+    "domain": "Développement",
+    "description": "Compétence du domaine développement : Django."
+  },
+  {
+    "name": "FastAPI",
+    "domain": "Développement",
+    "description": "Compétence du domaine développement : FastAPI."
+  },
+  {
+    "name": "Gestion de projet",
+    "domain": "Développement",
+    "description": "Compétence du domaine développement : Gestion de projet."
+  },
+  {
+    "name": "Git",
+    "domain": "Développement",
+    "description": "Compétence du domaine développement : Git."
+  },
+  {
+    "name": "HTML",
+    "domain": "Développement",
+    "description": "Compétence du domaine développement : HTML."
+  },
+  {
+    "name": "Java",
+    "domain": "Développement",
+    "description": "Compétence du domaine développement : Java."
+  },
+  {
+    "name": "JavaScript",
+    "domain": "Développement",
+    "description": "Compétence du domaine développement : JavaScript."
+  },
+  {
+    "name": "Node.js",
+    "domain": "Développement",
+    "description": "Compétence du domaine développement : Node.js."
+  },
+  {
+    "name": "React",
+    "domain": "Développement",
+    "description": "Compétence du domaine développement : React."
+  },
+  {
+    "name": "Spring",
+    "domain": "Développement",
+    "description": "Compétence du domaine développement : Spring."
+  },
+  {
+    "name": "TypeScript",
+    "domain": "Développement",
+    "description": "Compétence du domaine développement : TypeScript."
+  },
+  {
+    "name": "AWS",
+    "domain": "Cloud & DevOps",
+    "description": "Compétence du domaine cloud & devops : AWS."
+  },
+  {
+    "name": "Azure",
+    "domain": "Cloud & DevOps",
+    "description": "Compétence du domaine cloud & devops : Azure."
+  },
+  {
+    "name": "CI/CD",
+    "domain": "Cloud & DevOps",
+    "description": "Compétence du domaine cloud & devops : CI/CD."
+  },
+  {
+    "name": "Docker",
+    "domain": "Cloud & DevOps",
+    "description": "Compétence du domaine cloud & devops : Docker."
+  },
+  {
+    "name": "Kubernetes",
+    "domain": "Cloud & DevOps",
+    "description": "Compétence du domaine cloud & devops : Kubernetes."
+  },
+  {
+    "name": "Linux",
+    "domain": "Cloud & DevOps",
+    "description": "Compétence du domaine cloud & devops : Linux."
+  },
+  {
+    "name": "Réseaux",
+    "domain": "Cloud & DevOps",
+    "description": "Compétence du domaine cloud & devops : Réseaux."
+  },
+  {
+    "name": "Terraform",
+    "domain": "Cloud & DevOps",
+    "description": "Compétence du domaine cloud & devops : Terraform."
+  },
+  {
+    "name": "Cypher",
+    "domain": "Bases de données",
+    "description": "Compétence du domaine bases de données : Cypher."
+  },
+  {
+    "name": "Modélisation de données",
+    "domain": "Bases de données",
+    "description": "Compétence du domaine bases de données : Modélisation de données."
+  },
+  {
+    "name": "MongoDB",
+    "domain": "Bases de données",
+    "description": "Compétence du domaine bases de données : MongoDB."
+  },
+  {
+    "name": "Neo4j",
+    "domain": "Bases de données",
+    "description": "Compétence du domaine bases de données : Neo4j."
+  },
+  {
+    "name": "Sécurité",
+    "domain": "Cybersécurité",
+    "description": "Compétence du domaine cybersécurité : Sécurité."
+  }
+]

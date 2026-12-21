@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowUpRight, BookOpen, GraduationCap, Search, Sparkles,
   Target, UserRound, BrainCircuit, Clock3, Route, CheckCircle2,
@@ -15,6 +15,8 @@ type Student = {
   current_skills: Skill[]
   completed_formations: string[]
   target_metier: string
+  statut?: string
+  graph_enabled?: boolean
 }
 
 type Formation = {
@@ -86,13 +88,16 @@ export default function StudentUniverse() {
     let active = true
 
     Promise.all([
-      api.get(apiEndpoints.students),
+      api.get(apiEndpoints.activeStudents),
       api.get(apiEndpoints.formations),
       api.get(apiEndpoints.metiers),
     ])
       .then(([studentRes, formationRes, metierRes]) => {
         if (!active) return
+        // Archived learners stay in MongoDB but are not in the graph:
+        // analysing them would wrongly show "no gaps".
         const studentData = extractArray<Student>(studentRes.data)
+          .filter((student) => student.statut !== 'archive' && student.graph_enabled !== false)
         setStudents(studentData)
         setFormations(extractArray<Formation>(formationRes.data))
         setMetiers(extractArray<Metier>(metierRes.data))
@@ -169,7 +174,7 @@ export default function StudentUniverse() {
         </div>
         <div className="universe-count">
           <UserRound size={16} />
-          {loading ? 'SYNCING DATA' : `${students.length.toLocaleString()} LEARNERS INDEXED`}
+          {loading ? 'SYNCING DATA' : `${students.length.toLocaleString()} ACTIVE LEARNERS`}
         </div>
       </div>
 
