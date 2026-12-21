@@ -1,26 +1,591 @@
-﻿import { lazy, Suspense, useEffect, useState } from 'react'
+﻿
+import { lazy, Suspense, useEffect, useState } from 'react'
 import {
   Activity,
   ArrowUpRight,
+  BookOpen,
   BrainCircuit,
+  BriefcaseBusiness,
+  ChevronRight,
+  Command,
   GraduationCap,
-  Layers3,
+  LayoutDashboard,
+  Menu,
   Network,
   Orbit,
+  Search,
+  Settings2,
   Sparkles,
   Target,
   Users,
+  X,
 } from 'lucide-react'
+import {
+  BrowserRouter,
+  NavLink,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from 'react-router-dom'
 import { api, apiEndpoints } from './services/api'
 import './App.css'
 
 const ObservatoryScene = lazy(() => import('./components/3d/ObservatoryScene'))
 const StudentUniverse = lazy(() => import('./components/StudentUniverse'))
+const LearningPaths = lazy(() => import('./components/LearningPaths'))
 
 type Metrics = {
   students: number
   formations: number
   metiers: number
+}
+
+type RecordItem = {
+  id?: string
+  _id?: string
+  nom?: string
+  name?: string
+  titre?: string
+  title?: string
+  description?: string
+  domaine?: string
+  [key: string]: unknown
+}
+
+const navigation = [
+  {
+    label: 'WORKSPACE',
+    items: [
+      { label: 'Overview', path: '/', icon: LayoutDashboard },
+      { label: 'Students', path: '/students', icon: Users },
+      { label: 'Skill intelligence', path: '/intelligence', icon: BrainCircuit },
+    ],
+  },
+  {
+    label: 'LEARNING',
+    items: [
+      { label: 'Formations', path: '/formations', icon: GraduationCap },
+      { label: 'Learning paths', path: '/learning-paths', icon: BookOpen },
+      { label: 'Career targets', path: '/careers', icon: BriefcaseBusiness },
+    ],
+  },
+  {
+    label: 'ANALYTICS',
+    items: [
+      { label: 'Knowledge graph', path: '/knowledge-graph', icon: Network },
+    ],
+  },
+]
+
+function getArray(data: unknown): RecordItem[] {
+  if (Array.isArray(data)) return data as RecordItem[]
+
+  if (data && typeof data === 'object') {
+    const value = data as Record<string, unknown>
+    for (const key of ['data', 'items', 'results', 'formations', 'metiers', 'etudiants']) {
+      if (Array.isArray(value[key])) return value[key] as RecordItem[]
+    }
+  }
+
+  return []
+}
+
+function getName(item: RecordItem) {
+  return item.nom || item.name || item.titre || item.title || 'Untitled'
+}
+
+function LoadingState({ label = 'Loading workspace...' }: { label?: string }) {
+  return (
+    <div className="page-loading">
+      <span className="loading-spinner" />
+      <span>{label}</span>
+    </div>
+  )
+}
+
+function Sidebar({
+  mobileOpen,
+  onClose,
+}: {
+  mobileOpen: boolean
+  onClose: () => void
+}) {
+  return (
+    <>
+      {mobileOpen && <button className="sidebar-backdrop" onClick={onClose} aria-label="Close menu" />}
+      <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
+        <div className="sidebar-brand">
+          <span className="brand-mark"><Orbit size={21} /></span>
+          <span className="brand-name">skill<span>path</span></span>
+          <button className="sidebar-close" onClick={onClose} aria-label="Close sidebar">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="workspace-switcher">
+          <div className="workspace-avatar">S</div>
+          <div className="workspace-copy">
+            <strong>SkillPath</strong>
+            <span>Intelligence workspace</span>
+          </div>
+          <ChevronRight size={15} />
+        </div>
+
+        <nav className="sidebar-navigation">
+          {navigation.map((group) => (
+            <div className="nav-group" key={group.label}>
+              <span className="nav-group-label">{group.label}</span>
+              {group.items.map((item) => {
+                const Icon = item.icon
+                return (
+                  <NavLink
+                    end={item.path === '/'}
+                    to={item.path}
+                    key={item.path}
+                    onClick={onClose}
+                    className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}
+                  >
+                    <Icon size={17} strokeWidth={1.8} />
+                    <span>{item.label}</span>
+                    {item.path === '/' && <span className="nav-active-dot" />}
+                  </NavLink>
+                )
+              })}
+            </div>
+          ))}
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="sidebar-help">
+            <div className="help-icon"><Sparkles size={17} /></div>
+            <strong>Learning, connected.</strong>
+            <p>Turn educational data into meaningful opportunities.</p>
+          </div>
+          <NavLink to="/settings" className="nav-link" onClick={onClose}>
+            <Settings2 size={17} />
+            <span>Settings</span>
+          </NavLink>
+          <div className="sidebar-version">
+            <span className="version-dot" />
+            SKILLPATH INTELLIGENCE
+            <span>v1.0</span>
+          </div>
+        </div>
+      </aside>
+    </>
+  )
+}
+
+function Topbar({
+  connected,
+  loading,
+  onMenu,
+}: {
+  connected: boolean
+  loading: boolean
+  onMenu: () => void
+}) {
+  const location = useLocation()
+  const current = navigation.flatMap((group) => group.items).find((item) => item.path === location.pathname)
+
+  const titles: Record<string, string> = {
+    '/settings': 'Settings',
+    '/learning-paths': 'Learning paths',
+    '/knowledge-graph': 'Knowledge graph',
+  }
+
+  return (
+    <header className="topbar">
+      <div className="topbar-left">
+        <button className="mobile-menu-button" onClick={onMenu} aria-label="Open menu">
+          <Menu size={20} />
+        </button>
+        <div className="breadcrumb">
+          <span>Workspace</span>
+          <ChevronRight size={14} />
+          <strong>{current?.label || titles[location.pathname] || 'Overview'}</strong>
+        </div>
+      </div>
+
+      <div className="topbar-right">
+        <div className="system-status">
+          <span className={`status-dot ${connected ? 'online' : 'offline'}`} />
+          <span>{loading ? 'Connecting' : connected ? 'System online' : 'API offline'}</span>
+        </div>
+        <div className="topbar-divider" />
+        <button className="topbar-icon" aria-label="Search">
+          <Search size={18} />
+        </button>
+        <div className="user-avatar" title="SkillPath workspace">SK</div>
+      </div>
+    </header>
+  )
+}
+
+function PageHeading({
+  eyebrow,
+  title,
+  description,
+  children,
+}: {
+  eyebrow: string
+  title: string
+  description: string
+  children?: React.ReactNode
+}) {
+  return (
+    <div className="page-heading">
+      <div>
+        <span className="page-eyebrow">{eyebrow}</span>
+        <h1>{title}</h1>
+        <p>{description}</p>
+      </div>
+      {children && <div className="page-heading-actions">{children}</div>}
+    </div>
+  )
+}
+
+function OverviewPage({
+  metrics,
+  connected,
+  loading,
+}: {
+  metrics: Metrics
+  connected: boolean
+  loading: boolean
+}) {
+  const stats = [
+    { label: 'Student profiles', value: metrics.students, icon: Users, note: 'Registered learners' },
+    { label: 'Available formations', value: metrics.formations, icon: GraduationCap, note: 'Learning catalogue' },
+    { label: 'Career targets', value: metrics.metiers, icon: Target, note: 'Professional domains' },
+  ]
+
+  return (
+    <div className="page-content">
+      <PageHeading
+        eyebrow="YOUR LEARNING ECOSYSTEM"
+        title="Good to see you."
+        description="A clear view of your educational ecosystem, skills and learning opportunities."
+      >
+        <div className="date-chip"><Activity size={15} /> Live platform overview</div>
+      </PageHeading>
+
+      <section className="welcome-banner">
+        <div className="welcome-content">
+          <span className="welcome-kicker"><Sparkles size={14} /> SKILLPATH INTELLIGENCE</span>
+          <h2>Turn potential into <span>progress.</span></h2>
+          <p>Explore the relationships between student skills, learning resources and career ambitions.</p>
+          <NavLink to="/students" className="welcome-button">
+            Explore students <ArrowUpRight size={16} />
+          </NavLink>
+        </div>
+        <div className="welcome-visual">
+          <div className="welcome-orbit orbit-a" />
+          <div className="welcome-orbit orbit-b" />
+          <div className="welcome-orbit orbit-c" />
+          <div className="welcome-core"><Orbit size={38} /></div>
+          <span className="orbit-node node-one"><BrainCircuit size={17} /></span>
+          <span className="orbit-node node-two"><BookOpen size={17} /></span>
+          <span className="orbit-node node-three"><Target size={17} /></span>
+        </div>
+        <div className="welcome-index">01 — LEARN / CONNECT / GROW</div>
+      </section>
+
+      <div className="section-title-row">
+        <div>
+          <span className="section-eyebrow">PLATFORM OVERVIEW</span>
+          <h2>Your ecosystem at a glance</h2>
+        </div>
+        <span className="data-caption"><span className="live-dot" /> REAL PLATFORM DATA</span>
+      </div>
+
+      <section className="stats-grid">
+        {stats.map((stat, index) => {
+          const Icon = stat.icon
+          return (
+            <article className="stat-card" key={stat.label}>
+              <div className="stat-card-top">
+                <span className="stat-icon"><Icon size={19} /></span>
+                <span className="stat-index">0{index + 1}</span>
+              </div>
+              <div className="stat-value">{loading ? '—' : stat.value.toLocaleString()}</div>
+              <div className="stat-label">{stat.label}</div>
+              <div className="stat-note">{stat.note}</div>
+              <div className="stat-bottom-line" />
+            </article>
+          )
+        })}
+      </section>
+
+      <section className="overview-grid">
+        <article className="panel observatory-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="section-eyebrow">VISUAL INTELLIGENCE</span>
+              <h3>Learning observatory</h3>
+            </div>
+            <span className="panel-tag"><span className="live-dot" /> LIVE</span>
+          </div>
+          <div className="overview-scene">
+            <Suspense fallback={<LoadingState label="Initializing 3D observatory..." />}>
+              <ObservatoryScene metrics={metrics} />
+            </Suspense>
+          </div>
+          <div className="panel-footnote">
+            <span>ECOSYSTEM MODEL</span>
+            <span>Interactive data visualization</span>
+          </div>
+        </article>
+
+        <article className="panel insight-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="section-eyebrow">SYSTEM STATUS</span>
+              <h3>Data engine</h3>
+            </div>
+            <span className={`connection-badge ${connected ? 'connected' : 'disconnected'}`}>
+              {connected ? 'Connected' : 'Offline'}
+            </span>
+          </div>
+          <div className="engine-illustration"><Command size={31} /></div>
+          <h4>{connected ? 'Your ecosystem is connected.' : 'Waiting for backend connection.'}</h4>
+          <p>
+            {connected
+              ? 'SkillPath is communicating with the platform data services.'
+              : 'Start the backend service to load live student and learning data.'}
+          </p>
+          <div className="engine-detail">
+            <span>API CONNECTION</span>
+            <strong>{loading ? 'Checking...' : connected ? 'Operational' : 'Unavailable'}</strong>
+          </div>
+          <div className="engine-detail">
+            <span>DATA SOURCE</span>
+            <strong>SkillPath API</strong>
+          </div>
+        </article>
+      </section>
+
+      <section className="quick-access-section">
+        <div className="section-title-row">
+          <div>
+            <span className="section-eyebrow">EXPLORE THE PLATFORM</span>
+            <h2>Where would you like to go?</h2>
+          </div>
+        </div>
+        <div className="quick-access-grid">
+          <NavLink to="/students" className="quick-card">
+            <span className="quick-icon"><Users size={20} /></span>
+            <strong>Student universe</strong>
+            <span>Profiles, skills and learning journeys</span>
+            <ArrowUpRight size={17} className="quick-arrow" />
+          </NavLink>
+          <NavLink to="/formations" className="quick-card">
+            <span className="quick-icon"><GraduationCap size={20} /></span>
+            <strong>Formation catalogue</strong>
+            <span>Explore available learning resources</span>
+            <ArrowUpRight size={17} className="quick-arrow" />
+          </NavLink>
+          <NavLink to="/careers" className="quick-card">
+            <span className="quick-icon"><BriefcaseBusiness size={20} /></span>
+            <strong>Career targets</strong>
+            <span>Discover professional opportunities</span>
+            <ArrowUpRight size={17} className="quick-arrow" />
+          </NavLink>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function StudentsPage() {
+  return (
+    <div className="page-content">
+      <PageHeading
+        eyebrow="STUDENT DIRECTORY"
+        title="Student universe."
+        description="Explore student profiles, competencies, skill gaps and personalized learning recommendations."
+      />
+      <Suspense fallback={<LoadingState label="Loading student universe..." />}>
+        <StudentUniverse />
+      </Suspense>
+    </div>
+  )
+}
+
+function CataloguePage({ type }: { type: 'formations' | 'careers' }) {
+  const [items, setItems] = useState<RecordItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
+  const [query, setQuery] = useState('')
+
+  const isFormations = type === 'formations'
+  const title = isFormations ? 'Formation catalogue.' : 'Career landscape.'
+  const endpoint = isFormations ? apiEndpoints.formations : apiEndpoints.metiers
+
+  useEffect(() => {
+    let active = true
+
+    api.get(endpoint)
+      .then((response) => {
+        if (active) setItems(getArray(response.data))
+      })
+      .catch(() => {
+        if (active) setError(true)
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => { active = false }
+  }, [endpoint])
+
+  const filtered = items.filter((item) =>
+    getName(item).toLowerCase().includes(query.toLowerCase()),
+  )
+
+  return (
+    <div className="page-content">
+      <PageHeading
+        eyebrow={isFormations ? 'LEARNING RESOURCES' : 'PROFESSIONAL LANDSCAPE'}
+        title={title}
+        description={
+          isFormations
+            ? 'Browse the learning resources available in your educational ecosystem.'
+            : 'Explore the professional destinations connected to the learning ecosystem.'
+        }
+      />
+      <div className="catalogue-toolbar">
+        <div className="catalogue-search">
+          <Search size={17} />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={isFormations ? 'Search formations...' : 'Search career targets...'}
+          />
+        </div>
+        <span className="catalogue-count">{loading ? 'Loading...' : `${filtered.length} records`}</span>
+      </div>
+
+      {loading ? (
+        <LoadingState label="Loading catalogue..." />
+      ) : error ? (
+        <div className="empty-state">
+          <Activity size={25} />
+          <h3>Could not load data</h3>
+          <p>Check the backend connection and try again.</p>
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="empty-state">
+          <Search size={25} />
+          <h3>No matching records</h3>
+          <p>Try another search term.</p>
+        </div>
+      ) : (
+        <div className="catalogue-grid">
+          {filtered.map((item, index) => (
+            <article className="catalogue-card" key={String(item._id || item.id || index)}>
+              <div className="catalogue-card-top">
+                <span className="catalogue-card-icon">
+                  {isFormations ? <GraduationCap size={20} /> : <BriefcaseBusiness size={20} />}
+                </span>
+                <span className="catalogue-number">#{String(index + 1).padStart(2, '0')}</span>
+              </div>
+              <h3>{getName(item)}</h3>
+              <p>{item.description || item.domaine || 'Part of the SkillPath learning ecosystem.'}</p>
+              <div className="catalogue-card-bottom">
+                <span>{isFormations ? 'LEARNING RESOURCE' : 'CAREER TARGET'}</span>
+                <ArrowUpRight size={17} />
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ComingSoonPage({
+  title,
+  eyebrow,
+  description,
+  icon: Icon,
+}: {
+  title: string
+  eyebrow: string
+  description: string
+  icon: typeof BrainCircuit
+}) {
+  return (
+    <div className="page-content">
+      <PageHeading eyebrow={eyebrow} title={title} description={description} />
+      <div className="module-intro">
+        <div className="module-intro-icon"><Icon size={30} /></div>
+        <span className="section-eyebrow">SKILLPATH INTELLIGENCE</span>
+        <h2>This module is being connected.</h2>
+        <p>
+          The workspace navigation is ready. This module will be connected to the existing
+          recommendation and knowledge graph services in the next implementation step.
+        </p>
+      </div>
+    </div>
+  )
+}
+
+function AppLayout({
+  metrics,
+  connected,
+  loading,
+}: {
+  metrics: Metrics
+  connected: boolean
+  loading: boolean
+}) {
+  const [mobileOpen, setMobileOpen] = useState(false)
+
+  return (
+    <div className="app-shell">
+      <Sidebar mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
+      <main className="main-area">
+        <Topbar connected={connected} loading={loading} onMenu={() => setMobileOpen(true)} />
+        <Routes>
+          <Route path="/" element={<OverviewPage metrics={metrics} connected={connected} loading={loading} />} />
+          <Route path="/students" element={<StudentsPage />} />
+          <Route path="/intelligence" element={<StudentsPage />} />
+          <Route path="/formations" element={<CataloguePage type="formations" />} />
+          <Route path="/careers" element={<CataloguePage type="careers" />} />
+          <Route path="/learning-paths" element={<LearningPaths />} />
+          <Route
+            path="/knowledge-graph"
+            element={
+              <ComingSoonPage
+                eyebrow="CONNECTED KNOWLEDGE"
+                title="Knowledge graph."
+                description="Explore relationships between students, skills, formations and professional domains."
+                icon={Network}
+              />
+            }
+          />
+          <Route
+            path="/settings"
+            element={
+              <ComingSoonPage
+                eyebrow="WORKSPACE PREFERENCES"
+                title="Settings."
+                description="Workspace configuration and platform preferences."
+                icon={Settings2}
+              />
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+        <footer className="app-footer">
+          <span>© 2026 SKILLPATH INTELLIGENCE</span>
+          <span>LEARN · CONNECT · GROW</span>
+        </footer>
+      </main>
+    </div>
+  )
 }
 
 function App() {
@@ -47,11 +612,10 @@ function App() {
         if (!active) return
 
         setMetrics({
-          students: Array.isArray(students.data) ? students.data.length : 0,
-          formations: Array.isArray(formations.data) ? formations.data.length : 0,
-          metiers: Array.isArray(metiers.data) ? metiers.data.length : 0,
+          students: getArray(students.data).length,
+          formations: getArray(formations.data).length,
+          metiers: getArray(metiers.data).length,
         })
-
         setConnected(health.data.status === 'ok')
       } catch (error) {
         console.error('SkillPath API connection failed:', error)
@@ -62,232 +626,15 @@ function App() {
     }
 
     loadData()
-
-    return () => {
-      active = false
-    }
+    return () => { active = false }
   }, [])
 
-  const stats = [
-    {
-      label: 'Learners',
-      value: metrics.students,
-      icon: Users,
-      detail: 'Student profiles',
-    },
-    {
-      label: 'Formations',
-      value: metrics.formations,
-      icon: GraduationCap,
-      detail: 'Available formations',
-    },
-    {
-      label: 'Career targets',
-      value: metrics.metiers,
-      icon: Target,
-      detail: 'Professional domains',
-    },
-  ]
-
   return (
-    <main className="app-shell">
-      <div className="ambient ambient-one" />
-      <div className="ambient ambient-two" />
-
-      <header className="topbar">
-        <a className="brand" href="#overview">
-          <span className="brand-symbol">
-            <Orbit size={22} />
-          </span>
-          <span>
-            SKILL<span className="brand-accent">PATH</span>
-          </span>
-          <span className="brand-edition">INTELLIGENCE</span>
-        </a>
-
-        <nav className="main-nav">
-          <a className="active" href="#overview">Overview</a>
-          <a href="#student-universe">Skill universe</a>
-          <a href="#intelligence">Intelligence</a>
-          <a href="#network">Neural network</a>
-        </nav>
-
-        <div className="system-status">
-          <span className={`status-dot ${connected ? 'online' : 'offline'}`} />
-          <span>
-            {loading ? 'CONNECTING' : connected ? 'SYSTEM ONLINE' : 'API OFFLINE'}
-          </span>
-        </div>
-      </header>
-
-      <section className="hero-section" id="overview">
-        <div className="hero-content">
-          <div className="hero-eyebrow">
-            <Sparkles size={14} />
-            <span>INTELLIGENT LEARNING ECOSYSTEM</span>
-          </div>
-
-          <h1>
-            Beyond
-            <br />
-            <span>Learning.</span>
-          </h1>
-
-          <p className="hero-description">
-            Discover the connections between your skills, learning paths,
-            and career ambitions. Turn educational data into your next
-            opportunity.
-          </p>
-
-          <div className="hero-actions">
-            <a className="primary-button" href="#student-universe">
-              Explore the universe
-              <ArrowUpRight size={17} />
-            </a>
-
-            <a className="secondary-button" href="#intelligence">
-              <BrainCircuit size={17} />
-              Explore intelligence
-            </a>
-          </div>
-
-          <div className="hero-trust">
-            <span className={`status-dot ${connected ? 'online' : 'offline'}`} />
-            <span>
-              {connected
-                ? 'Connected to SkillPath data engine'
-                : 'Waiting for backend connection'}
-            </span>
-          </div>
-        </div>
-
-        <div className="hero-visual">
-          <div className="observatory-label">
-            <span className="label-indicator" />
-            LIVE DATA OBSERVATORY
-          </div>
-
-          <div className="observatory-container">
-            <Suspense
-              fallback={
-                <div className="scene-loading">
-                  <Orbit size={30} />
-                  <span>Initializing observatory...</span>
-                </div>
-              }
-            >
-              <ObservatoryScene metrics={metrics} />
-            </Suspense>
-          </div>
-
-          <div className="observatory-caption">
-            <span>FIG. 01</span>
-            <span>Visual representation of the learning ecosystem</span>
-          </div>
-        </div>
-      </section>
-
-      <section className="metrics-section" aria-label="Platform statistics">
-        <div className="section-heading">
-          <div>
-            <span className="section-kicker">THE ECOSYSTEM</span>
-            <h2>Knowledge at scale.</h2>
-          </div>
-
-          <div className="live-indicator">
-            <Activity size={15} />
-            <span>LIVE PLATFORM DATA</span>
-          </div>
-        </div>
-
-        <div className="metrics-grid">
-          {stats.map((stat) => {
-            const Icon = stat.icon
-
-            return (
-              <article className="metric-card" key={stat.label}>
-                <div className="metric-card-top">
-                  <span className="metric-icon">
-                    <Icon size={19} />
-                  </span>
-                  <ArrowUpRight size={17} className="metric-arrow" />
-                </div>
-
-                <div className="metric-value">
-                  {loading ? '—' : stat.value.toLocaleString()}
-                </div>
-
-                <div className="metric-label">{stat.label}</div>
-                <div className="metric-detail">{stat.detail}</div>
-              </article>
-            )
-          })}
-        </div>
-      </section>
-
-      <section className="universe-section" id="student-universe">
-        <div className="section-heading">
-          <div>
-            <span className="section-kicker">01 / STUDENT PROFILES</span>
-            <h2>Explore the skill universe.</h2>
-            <p>
-              Discover student profiles, competencies, and educational
-              journeys through real platform data.
-            </p>
-          </div>
-
-          <div className="section-icon">
-            <Layers3 size={23} />
-          </div>
-        </div>
-
-        <Suspense
-          fallback={
-            <div className="section-loading">
-              <Orbit size={24} />
-              <span>Loading student universe...</span>
-            </div>
-          }
-        >
-          <StudentUniverse />
-        </Suspense>
-      </section>
-
-      <section className="network-section" id="network">
-        <div className="network-decoration">
-          <Network size={24} />
-        </div>
-
-        <div>
-          <span className="section-kicker">CONNECTED KNOWLEDGE</span>
-          <h2>Every skill creates a connection.</h2>
-          <p>
-            SkillPath combines student competencies, formations, and
-            professional objectives to reveal meaningful learning paths.
-          </p>
-        </div>
-
-        <a href="#intelligence" className="network-link">
-          Discover intelligence
-          <ArrowUpRight size={17} />
-        </a>
-      </section>
-
-      <footer className="app-footer">
-        <a className="brand footer-brand" href="#overview">
-          <span className="brand-symbol">
-            <Orbit size={18} />
-          </span>
-          <span>
-            SKILL<span className="brand-accent">PATH</span>
-          </span>
-        </a>
-
-        <span>INTELLIGENT LEARNING ECOSYSTEM</span>
-        <span>© 2026 SKILLPATH INTELLIGENCE</span>
-      </footer>
-    </main>
+    <BrowserRouter>
+      <AppLayout metrics={metrics} connected={connected} loading={loading} />
+    </BrowserRouter>
   )
 }
 
 export default App
+

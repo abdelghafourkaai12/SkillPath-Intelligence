@@ -2,8 +2,9 @@
 
 :root {
   font-family: 'Manrope', sans-serif;
-  color: #edf0ff;
-  background: #070914;
+  color: #30342D;
+  background: #D8C8AE;
+
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -12,15 +13,34 @@
   font-weight: 400;
   font-size: 14px;
 
-  --bg: #070914;
-  --surface: rgba(17, 22, 43, 0.58);
-  --text: #edf0ff;
-  --muted: #858da9;
-  --blue: #819cff;
-  --violet: #a77bff;
-  --cyan: #65dbe9;
-  --line: rgba(157, 173, 255, 0.12);
+  /* Main palette */
+  --bg: #D8C8AE;
+  --bg-soft: #E5DCCB;
+  --surface: #F0E9DD;
+  --surface-strong: #FAF7F0;
+  --surface-hover: #E8E0D3;
+
+  /* Green palette */
+  --green: #526B56;
+  --green-light: #A8B99A;
+  --green-soft: #DCE5D5;
+  --green-dark: #354A39;
+
+  /* Text */
+  --text: #30342D;
+  --muted: #77766B;
+  --muted-light: #969184;
+
+  /* Borders and shadows */
+  --line: rgba(67, 78, 59, 0.15);
+  --line-strong: rgba(67, 78, 59, 0.25);
+  --shadow: 0 12px 35px rgba(75, 64, 45, 0.09);
+  --shadow-hover: 0 18px 45px rgba(75, 64, 45, 0.14);
+
   --mono: 'DM Mono', monospace;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
 }
 
 * {
@@ -30,7 +50,7 @@
 html {
   min-width: 320px;
   scroll-behavior: smooth;
-  scrollbar-color: #39436b #070914;
+  scrollbar-color: #82947A #D8C8AE;
 }
 
 body {
@@ -40,7 +60,11 @@ body {
   background: var(--bg);
 }
 
-button, a {
+button,
+a,
+input,
+textarea,
+select {
   font: inherit;
 }
 
@@ -54,8 +78,8 @@ button {
 }
 
 ::selection {
-  background: rgba(129, 156, 255, 0.3);
-  color: white;
+  background: rgba(82, 107, 86, 0.25);
+  color: #30342D;
 }
 
 #root {
