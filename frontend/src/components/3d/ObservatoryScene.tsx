@@ -20,7 +20,7 @@ export default function ObservatoryScene({ metrics }: ObservatorySceneProps) {
     if (!mount) return
 
     const scene = new THREE.Scene()
-    scene.fog = new THREE.FogExp2(0x070914, 0.035)
+    scene.fog = new THREE.FogExp2(0xeff6f1, 0.035)
 
     const camera = new THREE.PerspectiveCamera(
       42,
@@ -46,13 +46,13 @@ export default function ObservatoryScene({ metrics }: ObservatorySceneProps) {
     const world = new THREE.Group()
     scene.add(world)
 
-    scene.add(new THREE.AmbientLight(0x7185c8, 1.1))
+    scene.add(new THREE.AmbientLight(0xffffff, 1.1))
 
-    const coreLight = new THREE.PointLight(0x6c8dff, 22, 18)
+    const coreLight = new THREE.PointLight(0x8fc7b8, 22, 18)
     coreLight.position.set(0, 0, 2)
     scene.add(coreLight)
 
-    const violetLight = new THREE.PointLight(0x9b5cff, 35, 14)
+    const violetLight = new THREE.PointLight(0xe4572e, 35, 14)
     violetLight.position.set(-4, 2, -2)
     scene.add(violetLight)
 
@@ -62,12 +62,12 @@ export default function ObservatoryScene({ metrics }: ObservatorySceneProps) {
     const coreScale = 0.9 + activity * 0.2
     const coreGeometry = new THREE.IcosahedronGeometry(1.35, 5)
     const coreMaterial = new THREE.MeshPhysicalMaterial({
-      color: 0x243d83,
+      color: 0x0f6b5f,
       metalness: 0.65,
       roughness: 0.19,
       transmission: 0.12,
       thickness: 1.5,
-      emissive: 0x172e78,
+      emissive: 0x0f6b5f,
       emissiveIntensity: 0.7 + activity * 0.5,
       clearcoat: 1,
       clearcoatRoughness: 0.15,
@@ -80,7 +80,7 @@ export default function ObservatoryScene({ metrics }: ObservatorySceneProps) {
     const shell = new THREE.Mesh(
       new THREE.IcosahedronGeometry(1.52, 2),
       new THREE.MeshBasicMaterial({
-        color: 0x8daaff,
+        color: 0x8fc7b8,
         wireframe: true,
         transparent: true,
         opacity: 0.19 + activity * 0.1,
@@ -91,9 +91,9 @@ export default function ObservatoryScene({ metrics }: ObservatorySceneProps) {
     const rings: THREE.Mesh[] = []
 
     ;[
-      { radius: 2.05, tube: 0.009, color: 0x6e8cff, rotation: [1.15, 0.2, 0.2] },
-      { radius: 2.45, tube: 0.006, color: 0xb16cff, rotation: [0.45, 1.0, 0.8] },
-      { radius: 2.85, tube: 0.004, color: 0x55d8e8, rotation: [1.8, 0.5, 1.1] },
+      { radius: 2.05, tube: 0.009, color: 0x0f6b5f, rotation: [1.15, 0.2, 0.2] },
+      { radius: 2.45, tube: 0.006, color: 0xe4572e, rotation: [0.45, 1.0, 0.8] },
+      { radius: 2.85, tube: 0.004, color: 0xf2a541, rotation: [1.8, 0.5, 1.1] },
     ].forEach((item) => {
       const ring = new THREE.Mesh(
         new THREE.TorusGeometry(item.radius, item.tube, 8, 220),
@@ -111,9 +111,9 @@ export default function ObservatoryScene({ metrics }: ObservatorySceneProps) {
 
     // Live data nodes: students, formations and career targets.
     const dataNodes = [
-      { value: metrics.students, color: 0x6e8cff, position: [3.25, 0.65, 0] },
-      { value: metrics.formations, color: 0xb16cff, position: [-2.8, 1.8, -0.4] },
-      { value: metrics.metiers, color: 0x55d8e8, position: [-0.5, -3.1, 0.3] },
+      { value: metrics.students, color: 0x0f6b5f, position: [3.25, 0.65, 0] },
+      { value: metrics.formations, color: 0xe4572e, position: [-2.8, 1.8, -0.4] },
+      { value: metrics.metiers, color: 0xf2a541, position: [-0.5, -3.1, 0.3] },
     ]
 
     const nodeGroups: THREE.Group[] = []
@@ -175,7 +175,7 @@ export default function ObservatoryScene({ metrics }: ObservatorySceneProps) {
     const particles = new THREE.Points(
       particleGeometry,
       new THREE.PointsMaterial({
-        color: 0x9bb8ff,
+        color: 0x5fb3a1,
         size: 0.022,
         transparent: true,
         opacity: 0.8,
