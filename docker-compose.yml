@@ -30,8 +30,8 @@ services:
 
     environment:
       NEO4J_AUTH: "${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}"
-      NEO4J_USER: "${NEO4J_USER:-neo4j}"
-      NEO4J_PASSWORD: "${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}"
+      HEALTHCHECK_NEO4J_USER: "${NEO4J_USER:-neo4j}"
+      HEALTHCHECK_NEO4J_PASSWORD: "${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}"
       NEO4J_dbms_security_procedures_unrestricted: "apoc.*"
       NEO4J_dbms_security_procedures_allowlist: "apoc.*"
       NEO4J_PLUGINS: '["apoc"]'
@@ -47,7 +47,7 @@ services:
     healthcheck:
       test:
         - CMD-SHELL
-        - 'cypher-shell -u "$${NEO4J_USER:-neo4j}" -p "$${NEO4J_PASSWORD}" "RETURN 1" >/dev/null 2>&1 || exit 1'
+        - 'cypher-shell -u "$${HEALTHCHECK_NEO4J_USER:-neo4j}" -p "$${HEALTHCHECK_NEO4J_PASSWORD}" "RETURN 1" >/dev/null 2>&1 || exit 1'
       interval: 15s
       timeout: 10s
       retries: 10
