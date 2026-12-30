@@ -15,7 +15,8 @@ Recommandation intelligente de parcours de formation : à partir des
 compétences d'un étudiant et du métier qu'il vise, le système détecte ses
 lacunes, recommande des formations qui respectent les prérequis, génère un
 parcours ordonné et explique chaque recommandation par un chemin dans le
-graphe.
+graphe. L'interface couvre aussi le CRUD complet : création,
+lecture, modification et suppression des étudiants, formations et métiers.
 
 Projet NoSQL (documents et graphes) : **MongoDB** stocke les données métier
 riches et variables, **Neo4j** exploite les relations, les chemins et les
@@ -33,6 +34,7 @@ relationnel, est dans
 
 ### Étudiants et intelligence
 Profil, compétences, lacunes, recommandations expliquées et parcours.
+Ajout, modification et suppression directement depuis l'interface.
 
 ![Étudiants](docs/screenshots/students.png)
 
@@ -47,7 +49,8 @@ Tout ce qui est relié à un apprenant dans Neo4j : nœuds et relations.
 
 ![Graphe de connaissances](docs/screenshots/knowledge-graph.png)
 
-**Autres écrans : formations et métiers**
+**Formations et métiers** — même CRUD complet : bouton d'ajout,
+modification et suppression avec confirmation sur chaque élément.
 
 ![Formations](docs/screenshots/formations.png)
 ![Métiers](docs/screenshots/careers.png)
@@ -100,7 +103,7 @@ dans [`docs/evaluation.md`](docs/evaluation.md).
 | 10 requêtes Cypher documentées | 12 requêtes dans [`scripts/queries_cypher.cypher`](scripts/queries_cypher.cypher) |
 | 2 algorithmes de graphes + comparaison | [`docs/algorithmes.md`](docs/algorithmes.md), mesures sur 412 étudiants |
 | Performance avant / après index | Scripts `explain` et `PROFILE`, procédure dans [`docs/performance.md`](docs/performance.md) |
-| Application Python, interface | FastAPI + React, explorateur Streamlit |
+| Application Python, interface | FastAPI + React, CRUD complet dans l'interface, explorateur Streamlit |
 | Évaluation et limites | [`docs/evaluation.md`](docs/evaluation.md) |
 
 ## Stack technique
@@ -122,7 +125,8 @@ Prérequis : Python 3, Node.js et Docker.
 ```bash
 git clone https://github.com/abdelghafourkaai12/SkillPath-Intelligence.git
 cd SkillPath-Intelligence
-cp .env.example .env          # définir NEO4J_PASSWORD
+cp .env.example .env          # Windows PowerShell : Copy-Item .env.example .env
+# puis définir NEO4J_PASSWORD dans .env
 docker compose up -d          # MongoDB + Neo4j
 
 python -m venv .venv
@@ -146,6 +150,11 @@ npm run dev
 
 Interface : http://localhost:5173 — explorateur de données optionnel :
 `streamlit run streamlit_app.py`.
+
+Après une création, modification ou suppression dans l'interface, la donnée
+est enregistrée dans MongoDB. Les recommandations lisent Neo4j : relancer
+`python scripts/sync_neo4j.py` pour les mettre à jour. L'interface affiche
+ce rappel après chaque modification.
 
 ## API
 
@@ -186,6 +195,7 @@ data/         Jeux de données JSON (4 collections)
 scripts/      Seed, import/export, synchronisation, requêtes, performance
 docs/         Justification, algorithmes, évaluation, performance, captures
 tests/        Tests automatisés
+streamlit_app.py  Explorateur de données optionnel
 ```
 
 ## Limites
