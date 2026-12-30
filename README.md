@@ -55,6 +55,36 @@ modification et suppression avec confirmation sur chaque élément.
 ![Formations](docs/screenshots/formations.png)
 ![Métiers](docs/screenshots/careers.png)
 
+## CRUD complet dans l'interface
+
+Les trois catalogues se gèrent directement depuis l'interface, sans passer
+par l'API :
+
+| Opération | Étudiants | Formations | Métiers |
+|---|---|---|---|
+| **Créer** | Bouton d'ajout, formulaire complet | Bouton d'ajout, formulaire complet | Bouton d'ajout, formulaire complet |
+| **Lire** | Liste, profil, lacunes et parcours | Catalogue complet | Liste des métiers cibles |
+| **Modifier** | Même formulaire, prérempli | Même formulaire, prérempli | Même formulaire, prérempli |
+| **Supprimer** | Confirmation qui nomme l'élément | Confirmation qui nomme l'élément | Confirmation qui nomme l'élément |
+
+**Étudiants** — modification d'un profil réel, bouton d'ajout visible en arrière-plan.
+
+![CRUD étudiants](docs/screenshots/crud-students.png)
+
+**Formations** — modification d'une formation du catalogue, avec compétences et prérequis.
+
+![CRUD formations](docs/screenshots/crud-formations.png)
+
+**Métiers** — modification d'un métier cible et de ses compétences requises par niveau.
+
+![CRUD métiers](docs/screenshots/crud-careers.png)
+
+Les formulaires valident chaque champ et affichent les erreurs en français,
+sous le champ concerné. Chaque modification est enregistrée dans MongoDB ;
+les recommandations Neo4j se mettent à jour après relance de la
+synchronisation (`python scripts/sync_neo4j.py`), et l'interface le
+rappelle après la première modification.
+
 ## Comment la recommandation fonctionne
 
 1. **Lacunes** : les niveaux exigés par le métier cible sont comparés aux
