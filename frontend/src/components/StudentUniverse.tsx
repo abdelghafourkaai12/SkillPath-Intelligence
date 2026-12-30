@@ -5,6 +5,9 @@ import {
   AlertCircle, Network
 } from 'lucide-react'
 import { api, apiEndpoints } from '../services/api'
+import {
+  AddButton, ConfirmDelete, ItemActions, StudentForm, SyncNotice, Toast, type MetierItem,
+} from './Crud'
 
 type Skill = { name: string; level: number }
 
@@ -83,6 +86,12 @@ export default function StudentUniverse() {
   const [learningPath, setLearningPath] = useState<LearningPath | null>(null)
   const [intelligenceLoading, setIntelligenceLoading] = useState(false)
   const [intelligenceError, setIntelligenceError] = useState(false)
+  const [editing, setEditing] = useState<Student | null | undefined>(undefined)
+  const [deleting, setDeleting] = useState<Student | null>(null)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [toast, setToast] = useState('')
+  const [dirty, setDirty] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -111,7 +120,7 @@ export default function StudentUniverse() {
       })
 
     return () => { active = false }
-  }, [])
+  }, [reloadKey])
 
   useEffect(() => {
     if (!selectedId) return
@@ -159,6 +168,25 @@ export default function StudentUniverse() {
     selectedStudent?.completed_formations.includes(formation.code)
   )
 
+  const afterChange = (message: string) => {
+    setEditing(undefined); setDeleting(null); setDirty(true); setToast(message)
+    window.setTimeout(() => setToast(''), 4000)
+    setReloadKey((key) => key + 1)
+  }
+
+  const confirmDelete = async () => {
+    if (!deleting) return
+    setDeleteBusy(true)
+    try {
+      await api.delete(`/etudiants/${deleting.id}`)
+      if (selectedId === deleting.id) setSelectedId('')
+      afterChange('Étudiant supprimé.')
+    } catch {
+      setToast('Suppression impossible, réessayez.')
+      window.setTimeout(() => setToast(''), 4000)
+    } finally { setDeleteBusy(false) }
+  }
+
   const totalGap = gaps.reduce((sum, gap) => sum + gap.niveau_manquant, 0)
   const graphNodeCount = recommendations.reduce(
     (sum, recommendation) => sum + (recommendation.chemin?.nodes.length ?? 0), 0
@@ -172,11 +200,15 @@ export default function StudentUniverse() {
           <h2>Every learner. <span>A unique universe.</span></h2>
           <p>Explore real student profiles, skills and learning journeys.</p>
         </div>
-        <div className="universe-count">
-          <UserRound size={16} />
-          {loading ? 'SYNCING DATA' : `${students.length.toLocaleString()} ACTIVE LEARNERS`}
+        <div className="universe-heading-actions">
+          <div className="universe-count">
+            <UserRound size={16} />
+            {loading ? 'SYNCING DATA' : `${students.length.toLocaleString()} ACTIVE LEARNERS`}
+          </div>
+          <AddButton label="Ajouter un étudiant" onClick={() => setEditing(null)} />
         </div>
       </div>
+      {dirty && <SyncNotice />}
 
       {error ? (
         <div className="universe-state">Unable to load the student universe. Check the API connection.</div>
@@ -201,18 +233,21 @@ export default function StudentUniverse() {
 
             <div className="student-list">
               {filteredStudents.slice(0, 80).map((student) => (
-                <button
-                  key={student.id}
-                  className={`student-item ${selectedId === student.id ? 'selected' : ''}`}
-                  onClick={() => setSelectedId(student.id)}
-                >
-                  <span className="student-avatar">{student.name.charAt(0).toUpperCase()}</span>
-                  <span className="student-item-copy">
-                    <strong>{student.name}</strong>
-                    <small>{student.target_metier || 'Career not defined'}</small>
-                  </span>
-                  <ArrowUpRight size={14} />
-                </button>
+                <div className="student-item-row" key={student.id}>
+                  <button
+                    className={`student-item ${selectedId === student.id ? 'selected' : ''}`}
+                    onClick={() => setSelectedId(student.id)}
+                  >
+                    <span className="student-avatar">{student.name.charAt(0).toUpperCase()}</span>
+                    <span className="student-item-copy">
+                      <strong>{student.name}</strong>
+                      <small>{student.target_metier || 'Career not defined'}</small>
+                    </span>
+                    <ArrowUpRight size={14} />
+                  </button>
+                  <ItemActions name={student.name}
+                    onEdit={() => setEditing(student)} onDelete={() => setDeleting(student)} />
+                </div>
               ))}
               {filteredStudents.length === 0 && (
                 <div className="empty-students">No learners found.</div>
@@ -481,6 +516,15 @@ export default function StudentUniverse() {
           )}
         </div>
       )}
+      {editing !== undefined && (
+        <StudentForm item={editing} metiers={metiers as MetierItem[]}
+          onClose={() => setEditing(undefined)} onSaved={afterChange} />
+      )}
+      {deleting && (
+        <ConfirmDelete name={deleting.name} kind="l’étudiant" busy={deleteBusy}
+          onCancel={() => setDeleting(null)} onConfirm={confirmDelete} />
+      )}
+      <Toast message={toast} />
     </section>
   )
 }

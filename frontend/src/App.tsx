@@ -28,6 +28,10 @@ import {
   useLocation,
 } from 'react-router-dom'
 import { api, apiEndpoints } from './services/api'
+import {
+  AddButton, ConfirmDelete, FormationForm, ItemActions, MetierForm, SyncNotice, Toast,
+  type FormationItem, type MetierItem,
+} from './components/Crud'
 import './App.css'
 
 const ObservatoryScene = lazy(() => import('./components/3d/ObservatoryScene'))
@@ -423,27 +427,40 @@ function CataloguePage({ type }: { type: 'formations' | 'careers' }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [query, setQuery] = useState('')
+  const [editing, setEditing] = useState<RecordItem | null | undefined>(undefined)
+  const [deleting, setDeleting] = useState<RecordItem | null>(null)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [toast, setToast] = useState('')
+  const [dirty, setDirty] = useState(false)
 
   const isFormations = type === 'formations'
   const title = isFormations ? 'Formation catalogue.' : 'Career landscape.'
   const endpoint = isFormations ? apiEndpoints.formations : apiEndpoints.metiers
 
-  useEffect(() => {
-    let active = true
+  const load = () => api.get(endpoint)
+    .then((response) => { setItems(getArray(response.data)); setError(false) })
+    .catch(() => setError(true))
+    .finally(() => setLoading(false))
 
-    api.get(endpoint)
-      .then((response) => {
-        if (active) setItems(getArray(response.data))
-      })
-      .catch(() => {
-        if (active) setError(true)
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
+  useEffect(() => { setLoading(true); load() }, [endpoint])
 
-    return () => { active = false }
-  }, [endpoint])
+  const afterChange = (message: string) => {
+    setEditing(undefined); setDeleting(null); setDirty(true); setToast(message)
+    window.setTimeout(() => setToast(''), 4000)
+    load()
+  }
+
+  const confirmDelete = async () => {
+    if (!deleting) return
+    setDeleteBusy(true)
+    try {
+      await api.delete(`${endpoint}/${deleting.id}`)
+      afterChange(isFormations ? 'Formation supprimée.' : 'Métier supprimé.')
+    } catch {
+      setToast('Suppression impossible, réessayez.')
+      window.setTimeout(() => setToast(''), 4000)
+    } finally { setDeleteBusy(false) }
+  }
 
   const filtered = items.filter((item) =>
     getName(item).toLowerCase().includes(query.toLowerCase()),
@@ -459,7 +476,13 @@ function CataloguePage({ type }: { type: 'formations' | 'careers' }) {
             ? 'Browse the learning resources available in your educational ecosystem.'
             : 'Explore the professional destinations connected to the learning ecosystem.'
         }
-      />
+      >
+        <AddButton
+          label={isFormations ? 'Ajouter une formation' : 'Ajouter un métier'}
+          onClick={() => setEditing(null)}
+        />
+      </PageHeading>
+      {dirty && <SyncNotice />}
       <div className="catalogue-toolbar">
         <div className="catalogue-search">
           <Search size={17} />
@@ -495,6 +518,8 @@ function CataloguePage({ type }: { type: 'formations' | 'careers' }) {
                   {isFormations ? <GraduationCap size={20} /> : <BriefcaseBusiness size={20} />}
                 </span>
                 <span className="catalogue-number">#{String(index + 1).padStart(2, '0')}</span>
+                <ItemActions name={getName(item)}
+                  onEdit={() => setEditing(item)} onDelete={() => setDeleting(item)} />
               </div>
               <h3>{getName(item)}</h3>
               <p>{item.description || item.domaine || 'Part of the SkillPath learning ecosystem.'}</p>
@@ -506,6 +531,19 @@ function CataloguePage({ type }: { type: 'formations' | 'careers' }) {
           ))}
         </div>
       )}
+      {editing !== undefined && (isFormations ? (
+        <FormationForm item={editing as FormationItem | null}
+          onClose={() => setEditing(undefined)} onSaved={afterChange} />
+      ) : (
+        <MetierForm item={editing as MetierItem | null}
+          onClose={() => setEditing(undefined)} onSaved={afterChange} />
+      ))}
+      {deleting && (
+        <ConfirmDelete name={getName(deleting)}
+          kind={isFormations ? 'la formation' : 'le métier'} busy={deleteBusy}
+          onCancel={() => setDeleting(null)} onConfirm={confirmDelete} />
+      )}
+      <Toast message={toast} />
     </div>
   )
 }

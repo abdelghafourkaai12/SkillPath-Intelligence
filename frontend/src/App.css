@@ -2691,3 +2691,95 @@ button {
 .welcome-index{color:#6E837B}
 .user-avatar{color:#fff;background:var(--green-dark)}
 ::selection{background:var(--accent-soft);color:var(--green-dark)}
+
+/* CRUD (ajout / modification / suppression) */
+.crud-add-button {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 11px 18px; border: 0; border-radius: 12px;
+  color: #fff; background: var(--accent-dark);
+  font: inherit; font-size: 12px; font-weight: 800; cursor: pointer;
+  box-shadow: var(--shadow); transition: transform .15s ease, background .15s ease;
+}
+.crud-add-button:hover { background: var(--accent); transform: translateY(-1px); }
+.crud-item-actions { display: inline-flex; gap: 6px; flex-shrink: 0; }
+.crud-icon-button {
+  display: grid; place-items: center; width: 30px; height: 30px;
+  border: 1px solid var(--line); border-radius: 9px;
+  color: var(--green-dark); background: var(--surface);
+  cursor: pointer; transition: background .15s ease, color .15s ease;
+}
+.crud-icon-button:hover { background: var(--green-soft); }
+.crud-icon-danger:hover { color: var(--accent-dark); background: var(--accent-soft); }
+.crud-sync-notice {
+  display: flex; align-items: center; gap: 10px;
+  margin: 0 0 18px; padding: 12px 16px;
+  border: 1px solid rgba(228,87,46,.35); border-radius: 12px;
+  color: var(--green-dark); background: var(--accent-soft);
+  font-size: 12px; line-height: 1.6;
+}
+.crud-sync-notice code { font-family: var(--mono); font-size: 11px; }
+.crud-toast {
+  position: fixed; right: 22px; bottom: 22px; z-index: 90;
+  display: flex; align-items: center; gap: 9px;
+  padding: 13px 18px; border-radius: 13px;
+  color: #fff; background: var(--green-dark);
+  font-size: 13px; font-weight: 700; box-shadow: var(--shadow-hover);
+}
+.crud-overlay {
+  position: fixed; inset: 0; z-index: 80;
+  display: grid; place-items: center; padding: 18px;
+  background: rgba(18,60,58,.45); backdrop-filter: blur(3px);
+}
+.crud-modal {
+  width: min(100%, 560px); max-height: calc(100vh - 36px); overflow-y: auto;
+  padding: 24px; border-radius: 20px;
+  background: var(--surface); box-shadow: var(--shadow-hover);
+}
+.crud-modal-heading {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 18px;
+}
+.crud-modal-heading h3 { margin: 0; color: var(--green-dark); font-size: 18px; font-weight: 800; }
+.crud-form { display: flex; flex-direction: column; gap: 14px; }
+.crud-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.crud-field { display: flex; flex-direction: column; gap: 6px; }
+.crud-field > span { color: var(--green-dark); font-size: 12px; font-weight: 700; }
+.crud-field input, .crud-field select, .crud-field textarea {
+  width: 100%; padding: 11px 13px;
+  border: 1px solid var(--line-strong); border-radius: 11px;
+  color: var(--text); background: var(--surface-strong);
+  font: inherit; font-size: 13px; outline: 0; resize: vertical;
+}
+.crud-field input:focus, .crud-field select:focus, .crud-field textarea:focus {
+  border-color: var(--green); box-shadow: 0 0 0 3px rgba(15,107,95,.1);
+}
+.crud-field-error { color: var(--accent-dark); font-size: 11px; font-weight: 600; }
+.crud-form-error {
+  padding: 11px 14px; border-radius: 11px;
+  color: var(--accent-dark); background: var(--accent-soft);
+  font-size: 12px; font-weight: 600; line-height: 1.6;
+}
+.crud-confirm-text { margin: 0 0 20px; color: var(--text); font-size: 14px; line-height: 1.7; }
+.crud-form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+.crud-cancel-button, .crud-submit-button, .crud-delete-button {
+  padding: 11px 20px; border-radius: 11px;
+  font: inherit; font-size: 13px; font-weight: 800; cursor: pointer;
+}
+.crud-cancel-button { border: 1px solid var(--line-strong); color: var(--green-dark); background: transparent; }
+.crud-cancel-button:hover { background: var(--mint-soft); }
+.crud-submit-button { border: 0; color: #fff; background: var(--green); }
+.crud-submit-button:hover { background: var(--green-dark); }
+.crud-delete-button { border: 0; color: #fff; background: var(--accent-dark); }
+.crud-delete-button:hover { background: var(--accent); }
+.crud-cancel-button:disabled, .crud-submit-button:disabled, .crud-delete-button:disabled {
+  opacity: .55; cursor: wait;
+}
+.student-item-row { display: flex; align-items: stretch; gap: 6px; }
+.student-item-row .student-item { flex: 1; min-width: 0; }
+.student-item-row .crud-item-actions { align-items: center; }
+.universe-heading-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .crud-form-grid { grid-template-columns: 1fr; }
+  .crud-modal { padding: 18px; }
+  .crud-toast { right: 14px; left: 14px; bottom: 14px; }
+}
