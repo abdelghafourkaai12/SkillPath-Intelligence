@@ -5,6 +5,7 @@ import {
   AlertCircle, Network
 } from 'lucide-react'
 import { api, apiEndpoints } from '../services/api'
+import { syncStateFrom, type SyncState } from '../services/sync'
 import {
   AddButton, ConfirmDelete, ItemActions, StudentForm, SyncNotice, Toast, type MetierItem,
 } from './Crud'
@@ -54,11 +55,33 @@ type Recommendation = {
   }
 }
 
+type Assessment = Gap & { statut: 'suffisant' | 'a_developper' }
+
+type CareerAlternative = {
+  code: string
+  title: string
+  compatibilite: number
+  competences_suffisantes: Assessment[]
+  competences_a_developper: Assessment[]
+  explication: string
+}
+
+type Progression = {
+  formations_terminees: string[]
+  formations_restantes: string[]
+  codes_inconnus: string[]
+  pourcentage: number
+}
+
 type LearningPath = {
   etudiant_id: string
   metier_cible: string
   formations: Formation[]
   duree_totale: number
+  synchronise?: boolean
+  avertissement?: string | null
+  raison?: string | null
+  progression?: Progression
 }
 
 function extractArray<T>(data: unknown): T[] {
@@ -72,6 +95,12 @@ function extractArray<T>(data: unknown): T[] {
   return []
 }
 
+const isArchived = (student: Student) =>
+  ['archive', 'archived', 'archivé'].includes((student.statut ?? '').trim().toLowerCase())
+
+type StatutFilter = 'actif' | 'archive' | 'all'
+const PAGE_SIZE = 80
+
 export default function StudentUniverse() {
   const [students, setStudents] = useState<Student[]>([])
   const [formations, setFormations] = useState<Formation[]>([])
@@ -82,6 +111,10 @@ export default function StudentUniverse() {
   const [error, setError] = useState(false)
 
   const [gaps, setGaps] = useState<Gap[]>([])
+  const [evaluation, setEvaluation] = useState<Assessment[]>([])
+  const [alternative, setAlternative] = useState<CareerAlternative | null>(null)
+  const [analysisNotice, setAnalysisNotice] = useState<string | null>(null)
+  const [zeroReason, setZeroReason] = useState<string | null>(null)
   const [recommendations, setRecommendations] = useState<Recommendation[]>([])
   const [learningPath, setLearningPath] = useState<LearningPath | null>(null)
   const [intelligenceLoading, setIntelligenceLoading] = useState(false)
@@ -90,27 +123,36 @@ export default function StudentUniverse() {
   const [deleting, setDeleting] = useState<Student | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [toast, setToast] = useState('')
-  const [dirty, setDirty] = useState(false)
+  const [sync, setSync] = useState<SyncState | null>(null)
+  const [toastWarning, setToastWarning] = useState(false)
+  const [statutFilter, setStatutFilter] = useState<StatutFilter>('actif')
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+  const [analysisSyncFailed, setAnalysisSyncFailed] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     let active = true
 
+    setLoading(true)
+    setError(false)
     Promise.all([
-      api.get(apiEndpoints.activeStudents),
+      api.get(apiEndpoints.students),
       api.get(apiEndpoints.formations),
       api.get(apiEndpoints.metiers),
     ])
       .then(([studentRes, formationRes, metierRes]) => {
         if (!active) return
-        // Archived learners stay in MongoDB but are not in the graph:
-        // analysing them would wrongly show "no gaps".
         const studentData = extractArray<Student>(studentRes.data)
-          .filter((student) => student.statut !== 'archive' && student.graph_enabled !== false)
         setStudents(studentData)
         setFormations(extractArray<Formation>(formationRes.data))
         setMetiers(extractArray<Metier>(metierRes.data))
-        setSelectedId(studentData[0]?.id ?? '')
+        // Garder l'étudiant sélectionné après un ajout/édition/suppression
+        // au lieu de revenir systématiquement au premier de la liste.
+        setSelectedId((current) =>
+          studentData.some((student) => student.id === current)
+            ? current
+            : studentData.find((student) => !isArchived(student))?.id ??
+              studentData[0]?.id ?? '')
       })
       .catch(() => {
         if (active) setError(true)
@@ -124,11 +166,26 @@ export default function StudentUniverse() {
 
   useEffect(() => {
     if (!selectedId) return
+    const current = students.find((student) => student.id === selectedId)
+    if (current && isArchived(current)) {
+      // Archived learners stay in MongoDB but are not in the Neo4j graph:
+      // analysing them would wrongly show "no gaps".
+      setGaps([]); setEvaluation([]); setAlternative(null); setRecommendations([]); setLearningPath(null)
+      setIntelligenceLoading(false); setIntelligenceError(false)
+      setAnalysisSyncFailed(false)
+      setAnalysisNotice(
+        'Étudiant archivé : il n’est pas dans le graphe Neo4j, donc pas d’analyse ' +
+        'de lacunes ni de recommandations. Repassez son statut à « Actif » pour l’analyser.')
+      setZeroReason(null)
+      return
+    }
 
     let active = true
     setIntelligenceLoading(true)
     setIntelligenceError(false)
     setGaps([])
+    setEvaluation([])
+    setAlternative(null)
     setRecommendations([])
     setLearningPath(null)
 
@@ -140,8 +197,26 @@ export default function StudentUniverse() {
       .then(([gapsRes, recommendationsRes, pathRes]) => {
         if (!active) return
         setGaps(extractArray<Gap>(gapsRes.data))
+        const recoData = recommendationsRes.data as {
+          evaluation?: Assessment[]; metier_alternatif?: CareerAlternative | null
+        }
+        setEvaluation(recoData.evaluation ?? [])
+        setAlternative(recoData.metier_alternatif ?? null)
         setRecommendations(extractArray<Recommendation>(recommendationsRes.data))
         setLearningPath(pathRes.data as LearningPath)
+        const syncFailure = [gapsRes.data, recommendationsRes.data, pathRes.data]
+          .map((data) => syncStateFrom(data))
+          .find((state) => state.status === 'failed')
+        setAnalysisSyncFailed(Boolean(syncFailure))
+        setAnalysisNotice(
+          syncFailure
+            ? `Synchronisation Neo4j incomplète${syncFailure.warning ? ` : ${syncFailure.warning}` : ''}` +
+              ' — cette analyse peut ne pas refléter les dernières données MongoDB.'
+            : (recommendationsRes.data as { avertissement?: string | null })?.avertissement
+              ?? (pathRes.data as LearningPath)?.avertissement ?? null)
+        setZeroReason(
+          (recommendationsRes.data as { raison?: string | null })?.raison
+          ?? (pathRes.data as LearningPath)?.raison ?? null)
       })
       .catch(() => {
         if (active) setIntelligenceError(true)
@@ -151,26 +226,49 @@ export default function StudentUniverse() {
       })
 
     return () => { active = false }
-  }, [selectedId])
+  }, [selectedId, students])
+
+  useEffect(() => {
+    const refresh = () => setReloadKey((key) => key + 1)
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [])
+
+  const activeCount = students.filter((student) => !isArchived(student)).length
+  const archivedCount = students.length - activeCount
 
   const filteredStudents = useMemo(() => {
     const term = search.trim().toLowerCase()
-    if (!term) return students
-    return students.filter((student) =>
-      student.name.toLowerCase().includes(term) ||
-      student.email.toLowerCase().includes(term)
-    )
-  }, [students, search])
+    return students.filter((student) => {
+      if (statutFilter === 'actif' && isArchived(student)) return false
+      if (statutFilter === 'archive' && !isArchived(student)) return false
+      if (!term) return true
+      return student.name.toLowerCase().includes(term) ||
+        student.email.toLowerCase().includes(term)
+    })
+  }, [students, search, statutFilter])
+
 
   const selectedStudent = students.find((student) => student.id === selectedId)
   const target = metiers.find((metier) => metier.code === selectedStudent?.target_metier)
   const completedFormations = formations.filter((formation) =>
-    selectedStudent?.completed_formations.includes(formation.code)
+    (selectedStudent?.completed_formations ?? []).includes(formation.code)
   )
 
-  const afterChange = (message: string) => {
-    setEditing(undefined); setDeleting(null); setDirty(true); setToast(message)
-    window.setTimeout(() => setToast(''), 4000)
+  const showToast = (message: string, warning = false) => {
+    setToast(message); setToastWarning(warning)
+    window.setTimeout(() => setToast(''), warning ? 8000 : 4000)
+  }
+
+  const afterChange = (message: string, syncState?: SyncState) => {
+    setEditing(undefined); setDeleting(null)
+    setSync(syncState ?? { status: 'unknown' })
+    showToast(
+      syncState?.status === 'failed'
+        ? `${message} Synchronisation Neo4j en échec — voir l’avertissement.`
+        : message,
+      syncState?.status === 'failed',
+    )
     setReloadKey((key) => key + 1)
   }
 
@@ -178,18 +276,18 @@ export default function StudentUniverse() {
     if (!deleting) return
     setDeleteBusy(true)
     try {
-      await api.delete(`/etudiants/${deleting.id}`)
+      const response = await api.delete(`/etudiants/${deleting.id}`)
       if (selectedId === deleting.id) setSelectedId('')
-      afterChange('Étudiant supprimé.')
+      afterChange('Étudiant supprimé.', syncStateFrom(response.data))
     } catch {
-      setToast('Suppression impossible, réessayez.')
-      window.setTimeout(() => setToast(''), 4000)
+      showToast('Suppression impossible, réessayez.', true)
     } finally { setDeleteBusy(false) }
   }
 
   const totalGap = gaps.reduce((sum, gap) => sum + gap.niveau_manquant, 0)
   const graphNodeCount = recommendations.reduce(
-    (sum, recommendation) => sum + (recommendation.chemin?.nodes.length ?? 0), 0
+    // chemin peut arriver sans nodes (ancienne forme {paths}) : ne jamais planter.
+    (sum, recommendation) => sum + (recommendation.chemin?.nodes?.length ?? 0), 0
   )
 
   return (
@@ -203,15 +301,19 @@ export default function StudentUniverse() {
         <div className="universe-heading-actions">
           <div className="universe-count">
             <UserRound size={16} />
-            {loading ? 'SYNCING DATA' : `${students.length.toLocaleString()} ACTIVE LEARNERS`}
+            {loading ? 'SYNCING DATA' : `${activeCount.toLocaleString()} ACTIVE LEARNERS`}
           </div>
           <AddButton label="Ajouter un étudiant" onClick={() => setEditing(null)} />
         </div>
       </div>
-      {dirty && <SyncNotice />}
+      {sync && <SyncNotice sync={sync} />}
 
       {error ? (
-        <div className="universe-state">Unable to load the student universe. Check the API connection.</div>
+        <div className="universe-state">
+          Unable to load the student universe. Check the API connection.
+          <button type="button" className="graph-retry"
+            onClick={() => setReloadKey((key) => key + 1)}>Retry</button>
+        </div>
       ) : loading ? (
         <div className="universe-state">Synchronizing learner data...</div>
       ) : (
@@ -222,17 +324,32 @@ export default function StudentUniverse() {
               <span>{filteredStudents.length.toString().padStart(3, '0')}</span>
             </div>
 
+            <div className="statut-filter" role="group" aria-label="Filter by status">
+              {([
+                ['actif', `Active · ${activeCount}`],
+                ['archive', `Archived · ${archivedCount}`],
+                ['all', `All · ${students.length}`],
+              ] as Array<[StatutFilter, string]>).map(([value, label]) => (
+                <button type="button" key={value}
+                  className={statutFilter === value ? 'selected' : ''}
+                  aria-pressed={statutFilter === value}
+                  onClick={() => { setStatutFilter(value); setVisibleCount(PAGE_SIZE) }}>
+                  {label}
+                </button>
+              ))}
+            </div>
+
             <div className="student-search">
               <Search size={15} />
               <input
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => { setSearch(event.target.value); setVisibleCount(PAGE_SIZE) }}
                 placeholder="Find a learner..."
               />
             </div>
 
             <div className="student-list">
-              {filteredStudents.slice(0, 80).map((student) => (
+              {filteredStudents.slice(0, visibleCount).map((student) => (
                 <div className="student-item-row" key={student.id}>
                   <button
                     className={`student-item ${selectedId === student.id ? 'selected' : ''}`}
@@ -240,8 +357,8 @@ export default function StudentUniverse() {
                   >
                     <span className="student-avatar">{student.name.charAt(0).toUpperCase()}</span>
                     <span className="student-item-copy">
-                      <strong>{student.name}</strong>
-                      <small>{student.target_metier || 'Career not defined'}</small>
+                      <strong className="bidi-isolate">{student.name}</strong>
+                      <small>{student.target_metier || 'Career not defined'}{isArchived(student) ? ' · Archived' : ''}</small>
                     </span>
                     <ArrowUpRight size={14} />
                   </button>
@@ -253,11 +370,42 @@ export default function StudentUniverse() {
                 <div className="empty-students">No learners found.</div>
               )}
             </div>
-            <div className="directory-note">SHOWING UP TO 80 PROFILES</div>
+            {filteredStudents.length > visibleCount && (
+              <button type="button" className="student-show-more"
+                onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>
+                Show more ({visibleCount} of {filteredStudents.length})
+              </button>
+            )}
+            <div className="directory-note">
+              SHOWING {Math.min(visibleCount, filteredStudents.length)} OF {filteredStudents.length} PROFILES
+            </div>
           </aside>
 
-          {selectedStudent && (
+          {filteredStudents.length === 0 ? (
+            <div className="student-profile student-profile-empty">
+              <Search size={25} />
+              <h3>No learners match this search</h3>
+              <p>
+                Nothing in the {statutFilter === 'archive' ? 'archived' : statutFilter === 'all' ? 'full' : 'active'}{' '}
+                directory matches “{search}”. The previous profile is hidden so it
+                cannot be mistaken for a result.
+              </p>
+              <button type="button" className="graph-retry"
+                onClick={() => { setSearch(''); setStatutFilter('actif') }}>
+                Clear search
+              </button>
+            </div>
+          ) : selectedStudent && (
             <div className="student-profile">
+              {!filteredStudents.some((student) => student.id === selectedStudent.id) && (
+                <div className="crud-sync-notice" role="status">
+                  <AlertCircle size={16} />
+                  <span>
+                    This profile is not part of the current search results — it is
+                    the learner you selected before searching.
+                  </span>
+                </div>
+              )}
               <div className="profile-topline">
                 <span><span className="profile-live-dot" /> PROFILE CONNECTED</span>
                 <span>REF / {selectedStudent.id.slice(-8).toUpperCase()}</span>
@@ -270,8 +418,8 @@ export default function StudentUniverse() {
                 </div>
                 <div>
                   <span className="profile-label">LEARNER PROFILE</span>
-                  <h3>{selectedStudent.name}</h3>
-                  <p>{selectedStudent.email}</p>
+                  <h3 className="bidi-isolate">{selectedStudent.name}</h3>
+                  <p className="bidi-isolate" dir="ltr">{selectedStudent.email}</p>
                 </div>
               </div>
 
@@ -288,13 +436,13 @@ export default function StudentUniverse() {
                 <div className="profile-panel">
                   <div className="panel-heading">
                     <span><Sparkles size={15} /> CURRENT SKILLS</span>
-                    <small>{selectedStudent.current_skills.length} DETECTED</small>
+                    <small>{(selectedStudent.current_skills ?? []).length} DETECTED</small>
                   </div>
-                  {selectedStudent.current_skills.length ? (
-                    selectedStudent.current_skills.map((skill) => (
+                  {(selectedStudent.current_skills ?? []).length ? (
+                    (selectedStudent.current_skills ?? []).map((skill) => (
                       <div className="skill-row" key={skill.name}>
                         <div className="skill-info">
-                          <span>{skill.name}</span>
+                          <span className="bidi-isolate">{skill.name}</span>
                           <strong>LVL {skill.level}/5</strong>
                         </div>
                         <div className="skill-track">
@@ -317,13 +465,26 @@ export default function StudentUniverse() {
                       <div className="completed-course" key={formation.id}>
                         <div className="course-check">✓</div>
                         <div>
-                          <strong>{formation.title}</strong>
+                          <strong className="bidi-isolate">{formation.title}</strong>
                           <small>{formation.code} · {formation.duration} HOURS</small>
                         </div>
                       </div>
                     ))
                   ) : (
                     <p className="panel-empty">No completed formations recorded.</p>
+                  )}
+                  {(learningPath?.progression?.codes_inconnus?.length ?? 0) > 0 && (
+                    <p className="panel-empty">
+                      Codes hors catalogue à corriger :{' '}
+                      {learningPath?.progression?.codes_inconnus.join(', ')}
+                    </p>
+                  )}
+                  {learningPath?.progression && (
+                    <p className="panel-empty">
+                      Progression : {learningPath.progression.formations_terminees.length} terminée(s),{' '}
+                      {learningPath.progression.formations_restantes.length} restante(s)
+                      {' '}({learningPath.progression.pourcentage} %)
+                    </p>
                   )}
                 </div>
               </div>
@@ -356,6 +517,13 @@ export default function StudentUniverse() {
                   </div>
                 ) : (
                   <>
+                    {analysisNotice && (
+                      <div className={`crud-sync-notice ${analysisSyncFailed ? 'crud-sync-failed' : ''}`}
+                        role={analysisSyncFailed ? 'alert' : 'status'}>
+                        <AlertCircle size={16} /> <span>{analysisNotice}</span>
+                      </div>
+                    )}
+                    {!isArchived(selectedStudent) && (<>
                     <div className="intelligence-metrics">
                       <div className="intelligence-metric">
                         <span>SKILL GAPS</span>
@@ -388,12 +556,24 @@ export default function StudentUniverse() {
                         <span>{gaps.length} GAPS FOUND</span>
                       </div>
 
+                      {evaluation.some((item) => item.statut === 'suffisant') && (
+                        <div className="assessment-sufficient">
+                          <span>Already sufficient — not repeated in your roadmap</span>
+                          <div className="recommendation-skills">
+                            {evaluation.filter((item) => item.statut === 'suffisant').map((item) => (
+                              <span key={item.competence}>
+                                {item.competence} · {item.niveau_actuel}/{item.niveau_requis}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                       {gaps.length ? (
                         <div className="gap-list">
                           {gaps.map((gap) => (
                             <div className="gap-item" key={gap.competence}>
                               <div className="gap-info">
-                                <strong>{gap.competence}</strong>
+                                <strong className="bidi-isolate">{gap.competence}</strong>
                                 <span>{gap.niveau_actuel}/{gap.niveau_requis} current level</span>
                               </div>
                               <div className="gap-track">
@@ -404,7 +584,7 @@ export default function StudentUniverse() {
                           ))}
                         </div>
                       ) : (
-                        <p className="panel-empty">No skill gaps detected for this learner.</p>
+                        <p className="panel-empty">{zeroReason ?? 'No skill gaps detected for this learner.'}</p>
                       )}
                     </div>
 
@@ -425,8 +605,8 @@ export default function StudentUniverse() {
                                 <span className="recommendation-index">{String(index + 1).padStart(2, '0')}</span>
                                 <span className="recommendation-level">{recommendation.formation?.level}</span>
                               </div>
-                              <h5>{recommendation.formation?.title}</h5>
-                              <p>{recommendation.formation?.description}</p>
+                              <h5 className="bidi-isolate">{recommendation.formation?.title}</h5>
+                              <p className="bidi-isolate">{recommendation.formation?.description}</p>
                               <div className="recommendation-meta">
                                 <span><Clock3 size={13} /> {recommendation.formation?.duration} HOURS</span>
                                 <span>{recommendation.formation?.code}</span>
@@ -438,7 +618,7 @@ export default function StudentUniverse() {
                               </div>
                               <div className="recommendation-reason">
                                 <Sparkles size={14} />
-                                <span>{recommendation.explication}</span>
+                                <span className="bidi-isolate">{recommendation.explication}</span>
                               </div>
                               {recommendation.prerequis?.length > 0 && (
                                 <div className="recommendation-prereq">
@@ -449,9 +629,33 @@ export default function StudentUniverse() {
                           ))}
                         </div>
                       ) : (
-                        <p className="panel-empty">No recommendations available for this learner.</p>
+                        <p className="panel-empty">{zeroReason ?? 'No recommendations available for this learner.'}</p>
                       )}
                     </div>
+
+                    {alternative && (
+                      <div className="intelligence-panel alternative-panel">
+                        <div className="intelligence-panel-heading">
+                          <div>
+                            <span className="section-kicker">ALTERNATIVE PATH</span>
+                            <h4><Sparkles size={17} /> Also compatible: {alternative.title}</h4>
+                          </div>
+                          <span>{alternative.compatibilite} % MATCH</span>
+                        </div>
+                        <div className="recommendation-skills">
+                          {alternative.competences_suffisantes.map((item) => (
+                            <span key={item.competence}>
+                              {item.competence} · {item.niveau_actuel}/{item.niveau_requis}
+                            </span>
+                          ))}
+                        </div>
+                        <p className="alternative-explanation bidi-isolate">{alternative.explication}</p>
+                        <p className="panel-empty">
+                          Your chosen objective stays {target?.title ?? selectedStudent.target_metier} —
+                          this alternative changes nothing unless you decide it.
+                        </p>
+                      </div>
+                    )}
 
                     <div className="intelligence-panel roadmap-panel">
                       <div className="intelligence-panel-heading">
@@ -485,7 +689,7 @@ export default function StudentUniverse() {
                               <div className="roadmap-step-content">
                                 <div className="roadmap-step-top">
                                   <div>
-                                    <strong>{formation.title}</strong>
+                                    <strong className="bidi-isolate">{formation.title}</strong>
                                     <small>{formation.code} · {formation.level}</small>
                                   </div>
                                   <span><Clock3 size={13} /> {formation.duration}h</span>
@@ -501,10 +705,11 @@ export default function StudentUniverse() {
                           ))}
                         </div>
                       ) : (
-                        <p className="panel-empty">No learning path available.</p>
+                        <p className="panel-empty">{zeroReason ?? 'No learning path available.'}</p>
                       )}
                     </div>
 
+                    </>)}
                     <div className="intelligence-footnote">
                       <Network size={14} />
                       GRAPH ANALYSIS · {graphNodeCount} NODE REFERENCES · MONGODB + NEO4J
@@ -524,7 +729,7 @@ export default function StudentUniverse() {
         <ConfirmDelete name={deleting.name} kind="l’étudiant" busy={deleteBusy}
           onCancel={() => setDeleting(null)} onConfirm={confirmDelete} />
       )}
-      <Toast message={toast} />
+      <Toast message={toast} warning={toastWarning} />
     </section>
   )
 }

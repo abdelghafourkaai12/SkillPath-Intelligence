@@ -61,3 +61,10 @@ build/
 
 # Generated agent runtime files
 .github/modernize/.runtime/
+
+# Node / Vite (frontend)
+node_modules/
+frontend/dist-ssr/
+.vite/
+*.tsbuildinfo
+coverage/

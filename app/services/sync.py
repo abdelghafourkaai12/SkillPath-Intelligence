@@ -16,7 +16,29 @@ CONSTRAINTS = [
     "CREATE INDEX etudiant_metier IF NOT EXISTS FOR (n:Etudiant) ON (n.target_metier)",
     "CREATE INDEX metier_titre IF NOT EXISTS FOR (n:Metier) ON (n.title)",
     "CREATE INDEX formation_titre IF NOT EXISTS FOR (n:Formation) ON (n.title)",
+    # Index de performance mesuré par scripts/performance_neo4j.py :
+    # créé ici (sync + démarrage API) pour exister sur une base neuve.
+    "CREATE INDEX formation_niveau IF NOT EXISTS FOR (f:Formation) ON (f.level)",
 ]
+
+def student_in_graph(student: dict) -> bool:
+    """Présence dans Neo4j décidée par `statut`, source de vérité unique.
+
+    "actif" -> dans le graphe, "archive" -> hors du graphe, quoi que
+    vaille l'ancien champ `graph_enabled`. Celui-ci ne sert plus que
+    pour les très anciens documents sans `statut`. Un statut inconnu
+    (ancien document libre) est traité comme hors graphe : mieux vaut
+    un étudiant absent qu'un statut inventé dans Neo4j.
+    """
+    statut = student.get("statut")
+    if statut == "actif":
+        return True
+    if statut == "archive":
+        return False
+    if statut is None:
+        return student.get("graph_enabled", True) is not False
+    return False
+
 
 MANAGED_RELATIONSHIPS = [
     "POSSEDE",
@@ -29,11 +51,87 @@ MANAGED_RELATIONSHIPS = [
     "APPARTIENT_A",
 ]
 
+# Réconciliation ciblée : pour chaque type de relation géré, on supprime
+# uniquement les relations dont la paire (source, cible) n'existe plus dans
+# MongoDB. Exemple : une compétence retirée du profil d'un étudiant laisse
+# une relation POSSEDE obsolète dans Neo4j tant que la synchronisation ne
+# la réconcilie pas ; le nœud Competence global, lui, n'est jamais supprimé
+# ici car il peut encore servir à d'autres étudiants ou formations.
+# (type, label source, clé source, label cible, clé cible, clé des données,
+#  champ source dans les données, champ cible dans les données)
+RECONCILIATIONS = [
+    ("POSSEDE", "Etudiant", "id", "Competence", "nom",
+     "student_skills", "id", "name"),
+    ("VISE", "Etudiant", "id", "Metier", "code",
+     "student_jobs", "id", "target"),
+    ("A_SUIVI", "Etudiant", "id", "Formation", "code",
+     "completed_courses", "id", "code"),
+    ("ENSEIGNE", "Formation", "code", "Competence", "nom",
+     "taught_skills", "code", "name"),
+    ("PREREQUIS", "Formation", "code", "Formation", "code",
+     "course_prerequisites", "code", "prerequisite"),
+    ("REQUIERT", "Formation", "code", "Competence", "nom",
+     "skill_prerequisites", "code", "name"),
+    ("EXIGE", "Metier", "code", "Competence", "nom",
+     "job_requirements", "code", "name"),
+    ("APPARTIENT_A", "Competence", "nom", "Domaine", "code",
+     "competences", "name", "domain_code"),
+]
+
+
+def _reconcile_relationships(tx, data: dict) -> dict[str, int]:
+    """Supprime les relations gérées devenues obsolètes, type par type.
+
+    Ne supprime jamais de nœud : une compétence retirée d'un profil perd
+    seulement sa relation POSSEDE avec cet étudiant.
+    """
+    deleted: dict[str, int] = {}
+    for rel_type, src_label, src_key, dst_label, dst_key, data_key, src_field, dst_field in RECONCILIATIONS:
+        pairs = [[item[src_field], item[dst_field]] for item in data[data_key]]
+        summary = tx.run(
+            f"""
+            MATCH (a:{src_label})-[r:{rel_type}]->(b:{dst_label})
+            WHERE NOT [a.{src_key}, b.{dst_key}] IN $pairs
+            DELETE r
+            """,
+            pairs=pairs,
+        ).consume()
+        deleted[rel_type] = summary.counters.relationships_deleted
+    return deleted
+
+
+def _deduplicate_relationships(tx) -> dict[str, int]:
+    """Supprime les relations gérées en double, une seule conservée.
+
+    L'API crée les relations en MERGE et n'en produit pas en double,
+    mais une relation dupliquée injectée à la main dans Neo4j
+    survivait à la réconciliation, qui ne compare que les paires
+    (source, cible). Ici, pour chaque paire, toutes les relations
+    sauf la première sont supprimées ; aucun nœud n'est touché.
+    """
+    deleted: dict[str, int] = {}
+    for rel_type, src_label, _sk, dst_label, _dk, *_rest in RECONCILIATIONS:
+        summary = tx.run(
+            f"""
+            MATCH (a:{src_label})-[r:{rel_type}]->(b:{dst_label})
+            WITH a, b, collect(r) AS rels
+            WHERE size(rels) > 1
+            UNWIND rels[1..] AS doublon
+            DELETE doublon
+            """,
+        ).consume()
+        deleted[rel_type] = summary.counters.relationships_deleted
+    return deleted
+
 
 def _prepare_data(database: Database) -> dict:
-    students = list(
-    database.etudiants.find({"graph_enabled": {"$ne": False}})
-)
+    # `statut` décide seul : un archivé sort du graphe à la prochaine
+    # synchronisation (réconciliation + suppression du nœud), un
+    # étudiant réactivé y rentre, même si `graph_enabled` dit l'inverse.
+    students = [
+        student for student in database.etudiants.find()
+        if student_in_graph(student)
+    ]
     courses = list(database.formations.find())
     jobs = list(database.metiers.find())
     # The fourth MongoDB collection is the canonical skill catalogue.
@@ -60,7 +158,20 @@ def _prepare_data(database: Database) -> dict:
         for code in student.get("completed_formations", []):
             if code not in course_codes:
                 raise ValueError(
-                    f"Étudiant {student['_id']} : formation terminée introuvable ({code})"
+                    f"Étudiant {student.get('name')} ({student['_id']}) : "
+                    f"formation terminée hors catalogue ({code}). Corrigez le "
+                    "code dans le profil ou archivez l'étudiant, puis relancez "
+                    "la synchronisation."
+                )
+
+        skill_names = {doc["name"] for doc in competence_documents}
+        for skill in student.get("current_skills", []):
+            if skill["name"] not in skill_names:
+                raise ValueError(
+                    f"Étudiant {student.get('name')} ({student['_id']}) : "
+                    f"compétence hors catalogue ({skill['name']}). Corrigez "
+                    "l'orthographe vers le catalogue ou ajoutez la compétence, "
+                    "puis relancez la synchronisation."
                 )
 
     formation_nodes = [
@@ -235,17 +346,7 @@ def _sync_transaction(tx, data: dict) -> None:
         items=data["domains"],
     ).consume()
 
-    # 5. Delete relationships managed by this synchronization.
-    tx.run(
-        """
-        MATCH ()-[r]->()
-        WHERE type(r) IN $types
-        DELETE r
-        """,
-        types=MANAGED_RELATIONSHIPS,
-    ).consume()
-
-    # 6. Synchronize the skill catalogue and its domain membership.
+    # 5. Synchronize the skill catalogue and its domain membership.
     tx.run(
         """
         UNWIND $items AS item
@@ -338,7 +439,17 @@ def _sync_transaction(tx, data: dict) -> None:
         items=data["completed_courses"],
     ).consume()
 
-    # 12. Remove students no longer present in MongoDB.
+    # 12. Réconcilier : supprimer les relations gérées qui n'existent plus
+    # dans MongoDB (compétence retirée d'un profil, formation terminée
+    # retirée, métier cible changé, prérequis ou exigence retirés...).
+    # Les nœuds cibles ne sont pas supprimés ici.
+    deleted = _reconcile_relationships(tx, data)
+
+    # 12bis. Supprimer les relations gérées en double (injection
+    # manuelle dans Neo4j) en n'en gardant qu'une par paire.
+    duplicates = _deduplicate_relationships(tx)
+
+    # 13. Remove students no longer present in MongoDB.
     tx.run(
         """
         MATCH (s:Etudiant)
@@ -368,13 +479,16 @@ def _sync_transaction(tx, data: dict) -> None:
         codes=[item["code"] for item in data["jobs"]],
     ).consume()
 
-    # 15. Remove orphan competencies.
+    # 16. Remove competencies that left the catalogue AND have no
+    # relationship left. A catalogue competence is never deleted here,
+    # even if no student currently possesses it.
     tx.run(
         """
         MATCH (c:Competence)
-        WHERE NOT (c)--()
+        WHERE NOT (c.nom IN $names) AND NOT (c)--()
         DETACH DELETE c
-        """
+        """,
+        names=[item["name"] for item in data["competences"]],
     ).consume()
 
     tx.run(
@@ -385,17 +499,35 @@ def _sync_transaction(tx, data: dict) -> None:
         """
     ).consume()
 
+    return {"obsoletes": deleted, "doublons": duplicates}
+
+
+def ensure_neo4j_schema(driver: Driver) -> None:
+    """Contraintes et index Neo4j (dont formation_niveau), idempotent.
+
+    Appelé par la synchronisation et au démarrage de l'API pour qu'une
+    base neuve ait le schéma sans attendre un premier CRUD.
+    """
+    with driver.session() as session:
+        for statement in CONSTRAINTS:
+            session.run(statement).consume()
+
 
 def sync_graph(database: Database, driver: Driver) -> dict[str, int]:
     data = _prepare_data(database)
 
-    with driver.session() as session:
-        # Schema setup.
-        for statement in CONSTRAINTS:
-            session.run(statement).consume()
+    ensure_neo4j_schema(driver)
 
+    with driver.session() as session:
         # All data modifications happen in one transaction.
-        session.execute_write(_sync_transaction, data)
+        deleted = session.execute_write(_sync_transaction, data)
+
+    if isinstance(deleted, dict) and "obsoletes" in deleted:
+        obsolete = deleted["obsoletes"]
+        duplicates = deleted["doublons"]
+    else:  # double de test renvoyant l'ancien format
+        obsolete = deleted if isinstance(deleted, dict) else {}
+        duplicates = {}
 
     result = {
         "etudiants": len(data["students"]),
@@ -403,8 +535,40 @@ def sync_graph(database: Database, driver: Driver) -> dict[str, int]:
         "metiers": len(data["jobs"]),
         "competences": len(data["competences"]),
         "domaines": len(data["domains"]),
+        "relations_obsoletes_supprimees": sum(obsolete.values()),
+        "relations_doublons_supprimees": sum(duplicates.values()),
     }
 
     logger.info("Synchronisation Neo4j terminée : %s", result)
 
     return result
+
+
+def sync_after_mutation(database: Database) -> dict:
+    """Synchronise Neo4j juste après une écriture CRUD réussie.
+
+    Sans cela, retirer une compétence d'un profil mettait MongoDB à jour
+    mais laissait l'ancienne relation POSSEDE dans le graphe jusqu'au
+    lancement manuel de scripts/sync_neo4j.py : le profil affichait 9
+    compétences et le Knowledge Graph toujours 10. L'écriture MongoDB
+    reste la source de vérité : si Neo4j est injoignable, l'écriture
+    n'est pas annulée, mais l'échec est renvoyé à l'appelant pour
+    apparaître dans la réponse API (`synchronise: false` +
+    `avertissement`) au lieu d'un succès mensonger. Le script manuel
+    reste le filet de sécurité.
+    """
+    try:
+        from app.db.neo4j import get_driver
+
+        result = sync_graph(database, get_driver())
+        return {"synchronise": True, "erreur": None, "details": result}
+    except Exception as exc:
+        logger.exception(
+            "Synchronisation Neo4j après écriture CRUD impossible ; "
+            "relancez python scripts/sync_neo4j.py"
+        )
+        return {
+            "synchronise": False,
+            "erreur": f"{type(exc).__name__} : {exc}"[:500],
+            "details": None,
+        }

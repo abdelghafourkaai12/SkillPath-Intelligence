@@ -53,12 +53,15 @@
 }
 
 html {
+  direction: ltr;
   min-width: 320px;
   scroll-behavior: smooth;
   scrollbar-color: #8FC7B8 #F7F3EA;
 }
 
 body {
+  direction: ltr;
+  text-align: left;
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
@@ -91,3 +94,21 @@ button {
   min-height: 100vh;
   width: 100%;
 }
+/* Interface language is French/English: keep layout LTR even in Arabic
+   browsers, and isolate mixed Arabic/French/number/code runs so the
+   bidi algorithm cannot flip their order. */
+#root, .app-shell { direction: ltr; text-align: left; }
+.bidi-isolate { unicode-bidi: isolate; }
+h1, h2, h3, h4, h5, p, li, dd, dt, small, strong, span, label, button {
+  unicode-bidi: plaintext;
+}
+input, textarea, select {
+  direction: ltr;
+  text-align: left;
+  unicode-bidi: plaintext;
+}
+input[type='email'], input[type='url'], input[type='tel'] {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+svg text { direction: ltr; unicode-bidi: plaintext; }

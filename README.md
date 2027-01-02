@@ -16,7 +16,8 @@ compétences d'un étudiant et du métier qu'il vise, le système détecte ses
 lacunes, recommande des formations qui respectent les prérequis, génère un
 parcours ordonné et explique chaque recommandation par un chemin dans le
 graphe. L'interface couvre aussi le CRUD complet : création,
-lecture, modification et suppression des étudiants, formations et métiers.
+lecture, modification et suppression des quatre modules : étudiants,
+formations, compétences et métiers.
 
 Projet NoSQL (documents et graphes) : **MongoDB** stocke les données métier
 riches et variables, **Neo4j** exploite les relations, les chemins et les
@@ -28,7 +29,8 @@ relationnel, est dans
 ## Aperçu de l'interface
 
 ### Vue d'ensemble
-412 apprenants actifs analysés, 32 formations, 10 métiers cibles.
+918 étudiants au total, dont 413 actifs analysés, 32 formations,
+41 compétences et 10 métiers cibles.
 
 ![Vue d'ensemble](docs/screenshots/overview.png)
 
@@ -49,23 +51,24 @@ Tout ce qui est relié à un apprenant dans Neo4j : nœuds et relations.
 
 ![Graphe de connaissances](docs/screenshots/knowledge-graph.png)
 
-**Formations et métiers** — même CRUD complet : bouton d'ajout,
-modification et suppression avec confirmation sur chaque élément.
+**Formations, compétences et métiers** — même CRUD complet : bouton
+d'ajout, modification et suppression avec confirmation sur chaque élément
+(voir la section CRUD ci-dessous pour les quatre captures).
 
 ![Formations](docs/screenshots/formations.png)
 ![Métiers](docs/screenshots/careers.png)
 
 ## CRUD complet dans l'interface
 
-Les trois catalogues se gèrent directement depuis l'interface, sans passer
+Les quatre modules se gèrent directement depuis l'interface, sans passer
 par l'API :
 
-| Opération | Étudiants | Formations | Métiers |
-|---|---|---|---|
-| **Créer** | Bouton d'ajout, formulaire complet | Bouton d'ajout, formulaire complet | Bouton d'ajout, formulaire complet |
-| **Lire** | Liste, profil, lacunes et parcours | Catalogue complet | Liste des métiers cibles |
-| **Modifier** | Même formulaire, prérempli | Même formulaire, prérempli | Même formulaire, prérempli |
-| **Supprimer** | Confirmation qui nomme l'élément | Confirmation qui nomme l'élément | Confirmation qui nomme l'élément |
+| Opération | Étudiants | Formations | Métiers | Compétences |
+|---|---|---|---|---|
+| **Créer** | Bouton d'ajout, formulaire complet | Bouton d'ajout, formulaire complet | Bouton d'ajout, formulaire complet | Bouton d'ajout, formulaire complet |
+| **Lire** | Liste, profil, lacunes et parcours | Catalogue complet | Liste des métiers cibles | Catalogue des 41 compétences par domaine |
+| **Modifier** | Même formulaire, prérempli | Même formulaire, prérempli ; un renommage de code se propage aux formations terminées et aux prérequis | Même formulaire, prérempli ; un renommage de code se propage au métier visé des étudiants | Même formulaire, prérempli ; un renommage se propage aux étudiants, formations et métiers |
+| **Supprimer** | Confirmation qui nomme l'élément | Confirmation qui nomme l'élément ; refusée avec le détail des usages si encore référencée (formations terminées, prérequis) | Confirmation qui nomme l'élément ; refusée avec le détail des usages si des étudiants visent encore ce métier | Refusée avec le détail des usages si la compétence est encore référencée |
 
 **Étudiants** — modification d'un profil réel, bouton d'ajout visible en arrière-plan.
 
@@ -79,16 +82,30 @@ par l'API :
 
 ![CRUD métiers](docs/screenshots/crud-careers.png)
 
+**Compétences** — catalogue des 41 compétences réelles, par domaine, avec
+le même CRUD complet. Une compétence encore utilisée par des étudiants, des
+formations ou des métiers ne peut pas être supprimée : l'interface affiche
+le nombre d'usages au lieu de casser les données liées.
+
+![CRUD compétences](docs/screenshots/crud-competences.png)
+
 Les formulaires valident chaque champ et affichent les erreurs en français,
-sous le champ concerné. Chaque modification est enregistrée dans MongoDB ;
-les recommandations Neo4j se mettent à jour après relance de la
-synchronisation (`python scripts/sync_neo4j.py`), et l'interface le
-rappelle après la première modification.
+sous le champ concerné. Chaque création, modification ou suppression
+réussie est enregistrée dans MongoDB, puis la synchronisation Neo4j est
+relancée automatiquement par l'API : les relations gérées sont fusionnées
+(`MERGE`) et réconciliées, c'est-à-dire que les relations devenues
+obsolètes (par exemple une compétence retirée d'un profil) sont supprimées
+du graphe. Le script `python scripts/sync_neo4j.py` reste le filet de
+sécurité manuel : projection initiale après le seed, ou rattrapage si
+Neo4j était injoignable au moment d'une écriture.
 
 ## Comment la recommandation fonctionne
 
 1. **Lacunes** : les niveaux exigés par le métier cible sont comparés aux
-   niveaux de l'étudiant (requête Cypher, Neo4j fait foi).
+   niveaux de l'étudiant, calculés depuis MongoDB (source de vérité des
+   profils) ; Neo4j sert aux chemins d'explication quand le graphe est à
+   jour. La requête Cypher Q1 de `scripts/queries_cypher.cypher` montre
+   l'équivalent graphe, mais ce n'est pas elle que l'API exécute.
 2. **Candidates** : les formations qui enseignent une compétence manquante,
    hors formations déjà terminées.
 3. **Prérequis** : tri topologique du graphe des prérequis, cycles détectés,
@@ -99,23 +116,37 @@ rappelle après la première modification.
    étudiant → métier → compétence ← formation.
 
 Quatre algorithmes de graphes sont implémentés et comparés, avec des
-mesures réelles sur les 412 étudiants actifs, dans
+mesures réelles sur les 412 étudiants actifs du jeu de seed livré, dans
 [`docs/algorithmes.md`](docs/algorithmes.md) : tri topologique, couverture
 gloutonne, centralité de degré des compétences, similarité de Jaccard entre
-étudiants, plus un plus court chemin BFS dans les prérequis.
+étudiants, plus un plus court chemin BFS dans les prérequis. L'interface,
+elle, analyse les 413 étudiants actifs de la base vivante (voir
+« Données »).
 
 ## Données
 
-Jeu synthétique déterministe, livré en JSON dans [`data/`](data/) :
+Jeu synthétique déterministe, livré en JSON dans [`data/`](data/).
+Deux bases de chiffres coexistent et ne doivent pas être confondues :
 
-| Élément | Nombre |
+- **Base vivante** (base de démonstration actuelle, audit du
+  30 décembre 2026) : 918 étudiants dont 413 actifs, 1 001 documents,
+  501 nœuds, 1 950 relations. C'est elle que montrent l'interface, les
+  captures et les mesures de performance ci-dessous.
+- **Jeu de seed livré** (`scripts/seed.py` et `data/*.json`) :
+  917 étudiants dont 412 actifs, 1 000 documents, 500 nœuds,
+  1 941 relations. L'écart avec la base vivante est un profil étudiant
+  actif ajouté localement après le seed ; relancer le seed ramène aux
+  chiffres du seed.
+
+| Élément (base vivante) | Nombre |
 |---|---:|
-| Documents MongoDB (917 étudiants, 32 formations, 10 métiers, 41 compétences) | 1 000 |
-| Nœuds Neo4j (412 étudiants actifs, 32 formations, 10 métiers, 41 compétences, 5 domaines) | 500 |
-| Relations Neo4j (8 types) | 1 941 |
+| Documents MongoDB (918 étudiants, 32 formations, 10 métiers, 41 compétences) | 1 001 |
+| Nœuds Neo4j (413 étudiants actifs, 32 formations, 10 métiers, 41 compétences, 5 domaines) | 501 |
+| Relations Neo4j (8 types) | 1 950 |
 
-Les 505 étudiants archivés restent dans MongoDB sans être projetés dans le
-graphe ; l'interface n'analyse que les 412 actifs. Validation et limites
+Sur les 918 étudiants au total, 413 sont actifs et 505 sont archivés.
+Les archivés restent dans MongoDB sans être projetés dans le graphe ;
+l'interface n'analyse que les 413 actifs. Validation et limites
 dans [`docs/evaluation.md`](docs/evaluation.md).
 
 ## Conformité au cahier des charges
@@ -125,14 +156,14 @@ dans [`docs/evaluation.md`](docs/evaluation.md).
 | Justification des modèles | [`docs/justification_modeles.md`](docs/justification_modeles.md), comparaison par besoin |
 | MongoDB : 4 collections, `$jsonSchema` | `etudiants`, `formations`, `metiers`, `competences`, validateurs stricts |
 | Neo4j : 5 nœuds, 5 relations | 5 catégories, 8 types de relations |
-| Volume : 1 000 documents, 500 nœuds, 1 500 relations | 1 000 / 500 / 1 941 |
+| Volume : 1 000 documents, 500 nœuds, 1 500 relations | Base vivante : 1 001 / 501 / 1 950 ; seed livré : 1 000 / 500 / 1 941 |
 | Intégrité | Index uniques MongoDB, contraintes et index Neo4j |
 | Données JSON ou CSV | [`data/*.json`](data/), import rejouable |
-| Synchronisation rejouable | `scripts/sync_neo4j.py`, `MERGE`, une transaction |
+| Synchronisation rejouable | Automatique après chaque écriture CRUD réussie, `MERGE` et réconciliation des relations obsolètes, une transaction ; `scripts/sync_neo4j.py` en rattrapage manuel |
 | 8 requêtes MongoDB, 3 agrégations | 9 requêtes, 4 agrégations (`$lookup`, `$unwind`, `$group`, `$facet`) |
 | 10 requêtes Cypher documentées | 12 requêtes dans [`scripts/queries_cypher.cypher`](scripts/queries_cypher.cypher) |
-| 2 algorithmes de graphes + comparaison | [`docs/algorithmes.md`](docs/algorithmes.md), mesures sur 412 étudiants |
-| Performance avant / après index | Scripts `explain` et `PROFILE`, procédure dans [`docs/performance.md`](docs/performance.md) |
+| 2 algorithmes de graphes + comparaison | [`docs/algorithmes.md`](docs/algorithmes.md), mesures sur les 412 étudiants actifs du seed |
+| Performance avant / après index | Mesurée : MongoDB 918 → 39 documents examinés (−95,75 %), Neo4j 79 → 22 db hits ; détail dans [`docs/performance.md`](docs/performance.md) |
 | Application Python, interface | FastAPI + React, CRUD complet dans l'interface, explorateur Streamlit |
 | Évaluation et limites | [`docs/evaluation.md`](docs/evaluation.md) |
 
@@ -182,15 +213,16 @@ Interface : http://localhost:5173 — explorateur de données optionnel :
 `streamlit run streamlit_app.py`.
 
 Après une création, modification ou suppression dans l'interface, la donnée
-est enregistrée dans MongoDB. Les recommandations lisent Neo4j : relancer
-`python scripts/sync_neo4j.py` pour les mettre à jour. L'interface affiche
-ce rappel après chaque modification.
+est enregistrée dans MongoDB et l'API relance automatiquement la
+synchronisation Neo4j (fusion `MERGE` et réconciliation des relations
+obsolètes). Si Neo4j était injoignable pendant l'écriture, relancer
+`python scripts/sync_neo4j.py` pour rattraper la projection.
 
 ## API
 
 | Méthode | Endpoint | Description |
 |---|---|---|
-| GET, POST | `/etudiants`, `/formations`, `/metiers` | Liste et création (`/etudiants?statut=actif` pour les actifs) |
+| GET, POST | `/etudiants`, `/formations`, `/metiers`, `/competences` | Liste et création des quatre modules (`/etudiants?statut=actif` pour les actifs) |
 | GET, PUT, DELETE | `/{ressource}/{id}` | Lecture, mise à jour, suppression |
 | GET | `/etudiants/{id}/lacunes` | Lacunes de compétences |
 | GET | `/etudiants/{id}/recommandations` | Formations recommandées et explications |
@@ -207,14 +239,31 @@ python scripts/performance_neo4j.py     # PROFILE avant / après index
 python scripts/export_data.py           # régénère data/*.json
 ```
 
+Performances mesurées le 30 décembre 2026 (Docker, données du projet),
+avant puis après création de l'index, chaque script supprimant d'abord
+l'index concerné pour mesurer un vrai « avant » puis le recréant :
+
+| Base | Requête mesurée | Avant index | Après index |
+|---|---|---|---|
+| MongoDB | Étudiants avec Python au niveau 3 ou plus | 918 documents examinés | 39 documents examinés (−95,75 %) |
+| Neo4j | Formations de niveau débutant | 79 db hits | 22 db hits |
+
+Détail et procédure : [`docs/performance.md`](docs/performance.md).
+
 ## Tests
 
 ```bash
 pytest
 ```
 
-13 tests : planification et prérequis, synchronisation, centralité,
-similarité, plus court chemin et couverture des lacunes.
+<!-- Nombre de tests à mettre à jour à chaque ajout dans tests/ :
+     dernier comptage le 30 décembre 2026. -->
+95 tests au 31 décembre 2026 : planification et prérequis,
+synchronisation et réconciliation, centralité, similarité, plus court
+chemin, couverture des lacunes, CRUD des compétences, des formations et
+des métiers (suppression refusée si l'élément est encore référencé,
+suppression libre sinon, renommage propagé aux références) et validation
+des références et prérequis.
 
 ## Structure du projet
 
@@ -226,13 +275,19 @@ scripts/      Seed, import/export, synchronisation, requêtes, performance
 docs/         Justification, algorithmes, évaluation, performance, captures
 tests/        Tests automatisés
 streamlit_app.py  Explorateur de données optionnel
+presentation/ Support de présentation de la soutenance
 ```
+
+Support de présentation (PPTX, PDF et script des présentateurs) :
+[`presentation/`](presentation/).
 
 ## Limites
 
-Niveau de sortie des formations non modélisé, synchronisation manuelle
-(MongoDB source de vérité), données synthétiques, API sans authentification
-pensée pour la démonstration locale. Détail dans
+Niveau de sortie des formations non modélisé, pas de transaction
+distribuée entre MongoDB (source de vérité) et Neo4j : la synchronisation
+automatique après écriture peut échouer si Neo4j est injoignable, et le
+script manuel sert alors de rattrapage. Données synthétiques, API sans
+authentification pensée pour un usage local. Détail dans
 [`docs/evaluation.md`](docs/evaluation.md).
 
 ## Auteurs

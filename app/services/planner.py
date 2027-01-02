@@ -22,6 +22,82 @@ def find_gaps(student: dict, job: dict) -> list[dict]:
     return sorted(gaps, key=lambda gap: gap["competence"])
 
 
+def assess_skills(student: dict, job: dict) -> list[dict]:
+    """Évaluation complète : chaque exigence du métier choisi, suffisante
+    ou à développer, avec niveau actuel et niveau requis. Le métier
+    évalué est toujours celui choisi par l'étudiant."""
+    current = skill_levels(student)
+    assessment = []
+    for requirement in job.get("required_skills", []):
+        skill = requirement["name"]
+        required = requirement["level"]
+        level = current.get(skill, 0)
+        assessment.append({
+            "competence": skill,
+            "niveau_requis": required,
+            "niveau_actuel": level,
+            "niveau_manquant": max(0, required - level),
+            "statut": "suffisant" if level >= required else "a_developper",
+        })
+    return sorted(assessment, key=lambda item: item["competence"])
+
+
+def _coverage(student: dict, job: dict) -> tuple[float, list[dict], list[dict]]:
+    assessment = assess_skills(student, job)
+    total = sum(item["niveau_requis"] for item in assessment)
+    covered = sum(min(item["niveau_actuel"], item["niveau_requis"])
+                  for item in assessment)
+    sufficient = [item for item in assessment if item["statut"] == "suffisant"]
+    to_develop = [item for item in assessment if item["statut"] != "suffisant"]
+    return (covered / total if total else 0.0), sufficient, to_develop
+
+
+def career_matching(student: dict, jobs: list[dict],
+                    target_code: str) -> dict | None:
+    """Métier alternatif compatible avec les compétences fortes, à titre
+    de suggestion expliquée seulement : l'objectif choisi par l'étudiant
+    reste l'objectif principal et n'est jamais remplacé.
+
+    Un alternatif n'est proposé que s'il s'appuie sur au moins deux
+    compétences déjà au niveau requis et couvre mieux les exigences
+    que le métier choisi (ou au moins la moitié de ses niveaux).
+    """
+    target = next((job for job in jobs if job.get("code") == target_code), None)
+    target_coverage = _coverage(student, target)[0] if target else 0.0
+    best = None
+    for job in jobs:
+        if job.get("code") == target_code:
+            continue
+        coverage, sufficient, to_develop = _coverage(student, job)
+        if len(sufficient) < 2:
+            continue
+        if coverage <= target_coverage and coverage < 0.5:
+            continue
+        candidate = (coverage, len(sufficient), job, sufficient, to_develop)
+        if best is None or candidate[:2] > best[:2]:
+            best = candidate
+    if best is None:
+        return None
+    coverage, _, job, sufficient, to_develop = best
+    strong = ", ".join(
+        f"{item['competence']} ({item['niveau_actuel']}/{item['niveau_requis']})"
+        for item in sufficient)
+    return {
+        "code": job["code"],
+        "title": job["title"],
+        "compatibilite": round(100 * coverage),
+        "competences_suffisantes": sufficient,
+        "competences_a_developper": to_develop,
+        "explication": (
+            f"« {job['title']} » est compatible avec vos compétences "
+            f"actuelles : {strong} atteignent déjà le niveau requis "
+            f"({round(100 * coverage)} % des niveaux exigés couverts). "
+            "C'est une piste alternative seulement : votre objectif "
+            "choisi reste l'objectif principal."
+        ),
+    }
+
+
 def _formation_code(reference: str, formations: dict[str, dict]) -> bool:
     return reference in formations
 
@@ -31,17 +107,29 @@ def prerequisite_plan(
     formations: dict[str, dict],
     current_skills: set[str],
     completed: set[str],
+    levels: dict[str, int] | None = None,
 ) -> list[dict] | None:
-    """Return prerequisite formations in topological order, or None if impossible."""
+    """Return prerequisite formations in topological order, or None if impossible.
+
+    Une formation prérequise dont la compétence principale est déjà
+    maîtrisée (niveau 3 ou plus) n'est pas répétée : on ne réapprend
+    pas ce que l'étudiant sait déjà.
+    """
+    levels = levels or {}
     ordered: list[dict] = []
     visiting: set[str] = set()
     included: set[str] = set()
     skills_covered = set(current_skills)
     done = set(completed)
 
-    def add_formation(course: dict) -> bool:
+    def add_formation(course: dict, is_target: bool = False) -> bool:
         code = course["code"]
         if code in done or code in included:
+            return True
+        taught = course.get("skills_taught", [])
+        if not is_target and taught and levels.get(taught[0], 0) >= 3:
+            skills_covered.update(taught)
+            done.add(code)
             return True
         if code in visiting:
             return False
@@ -73,7 +161,7 @@ def prerequisite_plan(
         done.add(code)
         return True
 
-    return ordered if add_formation(target) else None
+    return ordered if add_formation(target, is_target=True) else None
 
 
 def build_recommendation_plans(
@@ -92,7 +180,8 @@ def build_recommendation_plans(
                 continue
             if gap["competence"] not in formation.get("skills_taught", []):
                 continue
-            plan = prerequisite_plan(formation, by_code, skills, completed)
+            plan = prerequisite_plan(formation, by_code, skills, completed,
+                                 skill_levels(student))
             if plan is None:
                 continue
             entry = plans.setdefault(formation["code"], {
@@ -136,7 +225,9 @@ def full_learning_path(gaps: list[dict], formations: list[dict], student: dict) 
             covered = uncovered.intersection(course.get("skills_taught", []))
             if not covered:
                 continue
-            plan = prerequisite_plan(course, by_code, skills, completed | set(selected))
+            plan = prerequisite_plan(course, by_code, skills,
+                                     completed | set(selected),
+                                     skill_levels(student))
             if plan is not None:
                 candidates.append((course, covered, plan))
         if not candidates:

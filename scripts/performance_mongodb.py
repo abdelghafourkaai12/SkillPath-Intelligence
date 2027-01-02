@@ -2,6 +2,7 @@
 """Analyse des performances MongoDB avant et après indexation."""
 
 import sys
+import time
 from pathlib import Path
 from pprint import pprint
 
@@ -67,23 +68,62 @@ def afficher_statistiques(titre, explain):
     pprint(explain["queryPlanner"]["winningPlan"])
 
 
-def creer_index(collection):
-    """Créer un index composé sans supprimer les index existants."""
+def indexes_equivalents(collection):
+    """Index existants sur exactement les mêmes clés que l'index mesuré."""
+    return [
+        index
+        for index in collection.list_indexes()
+        if list(index["key"].items()) == INDEX_KEYS
+    ]
 
-    for index in collection.list_indexes():
-        if list(index["key"].items()) == INDEX_KEYS:
-            print(
-                "\nIndex équivalent déjà présent :",
-                index["name"]
-            )
-            return index["name"]
+
+def supprimer_index_mesure(collection):
+    """Supprimer l'index mesuré pour obtenir un vrai « avant ».
+
+    Seul l'index composé mesuré (ou un équivalent sur les mêmes clés)
+    est supprimé : aucune donnée et aucun autre index n'est touché.
+    L'index est recréé avant la mesure « après » et reste en place à
+    la fin du script, même en cas d'erreur (voir executer_analyse).
+    """
+    supprimes = []
+    for index in indexes_equivalents(collection):
+        collection.drop_index(index["name"])
+        supprimes.append(index["name"])
+        print("\nIndex supprimé avant la mesure « avant » :", index["name"])
+    if not supprimes:
+        print("\nAucun index équivalent présent : mesure « avant » directe.")
+    return supprimes
+
+
+def attendre_index(collection, name, timeout=30):
+    """Attendre que l'index soit présent et ait fini de se construire."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        for index in collection.list_indexes():
+            if index["name"] == name and not index.get("building"):
+                return
+        time.sleep(0.2)
+    raise TimeoutError(f"Index {name} toujours en construction après {timeout} s")
+
+
+def creer_index(collection):
+    """Créer l'index composé mesuré et attendre sa mise en service."""
+
+    for index in indexes_equivalents(collection):
+        print(
+            "\nIndex équivalent déjà présent :",
+            index["name"]
+        )
+        attendre_index(collection, index["name"])
+        return index["name"]
 
     name = collection.create_index(
         INDEX_KEYS,
         name=INDEX_NAME
     )
+    attendre_index(collection, name)
 
-    print("\nIndex composé créé :", name)
+    print("\nIndex composé créé et en service :", name)
     return name
 
 
@@ -128,6 +168,9 @@ def comparer_performances(explain_before, explain_after):
 
 def executer_analyse():
     client = get_client()
+    collection = None
+    index_a_restaurer = False
+    index_restaure = False
 
     try:
         db = client[settings.mongo_database]
@@ -139,7 +182,11 @@ def executer_analyse():
 
         afficher_indexes(collection)
 
-        # 1. Mesure avant indexation
+        # 1. Supprimer l'index mesuré, puis mesurer « avant » sans lui.
+        #    Le drapeau est levé avant la suppression : si quoi que ce
+        #    soit échoue ensuite, le finally recrée l'index.
+        index_a_restaurer = True
+        supprimer_index_mesure(collection)
         print("\nMesure avant indexation...")
         explain_before = obtenir_explain(collection)
 
@@ -148,8 +195,10 @@ def executer_analyse():
             explain_before
         )
 
-        # 2. Création de l'index composé
+        # 2. Recréation de l'index composé et attente de sa mise en
+        #    service avant la mesure « après ».
         creer_index(collection)
+        index_restaure = True
 
         # 3. Mesure après indexation
         print("\nMesure après indexation...")
@@ -177,6 +226,17 @@ def executer_analyse():
         raise
 
     finally:
+        # Ne jamais laisser la base sans l'index mesuré, même si une
+        # mesure a échoué après sa suppression.
+        if index_a_restaurer and not index_restaure and collection is not None:
+            try:
+                creer_index(collection)
+                print("\nIndex restauré après l'erreur :", INDEX_NAME)
+            except Exception as restore_error:
+                print(
+                    "\nATTENTION : index non restauré :",
+                    type(restore_error).__name__, "-", restore_error,
+                )
         client.close()
 
 

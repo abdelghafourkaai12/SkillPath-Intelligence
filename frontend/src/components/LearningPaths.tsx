@@ -9,6 +9,8 @@ import {
   Target,
 } from 'lucide-react'
 import { api, apiEndpoints } from '../services/api'
+import { syncStateFrom } from '../services/sync'
+import StudentPicker from './StudentPicker'
 
 type Student = {
   id: string
@@ -32,6 +34,22 @@ type LearningPath = {
   metier_cible: string
   formations: Formation[]
   duree_totale: number
+  synchronise?: boolean
+  avertissement?: string | null
+  raison?: string | null
+  evaluation?: Array<{
+    competence: string; niveau_actuel: number; niveau_requis: number
+    statut: 'suffisant' | 'a_developper'
+  }>
+  metier_alternatif?: {
+    title: string; compatibilite: number; explication: string
+  } | null
+  progression?: {
+    formations_terminees: string[]
+    formations_restantes: string[]
+    codes_inconnus: string[]
+    pourcentage: number
+  }
 }
 
 function readArray<T>(value: unknown): T[] {
@@ -55,6 +73,8 @@ function LearningPaths() {
   const [pathLoading, setPathLoading] = useState(false)
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
+  const [studentsReloadKey, setStudentsReloadKey] = useState(0)
+  const [studentsError, setStudentsError] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -76,9 +96,14 @@ function LearningPaths() {
 
         if (!active) return
         setStudents(parsed)
-        if (parsed.length > 0) setSelectedId(parsed[0].id)
+        setStudentsError(false)
+        setSelectedId((current) =>
+          parsed.some((student) => student.id === current) ? current : parsed[0]?.id ?? '')
       } catch {
-        if (active) setError('Unable to load students. Check that the backend is running.')
+        if (active) {
+          setStudentsError(true)
+          setError('Unable to load students. Check that the backend is running.')
+        }
       } finally {
         if (active) setStudentsLoading(false)
       }
@@ -86,7 +111,7 @@ function LearningPaths() {
 
     void loadStudents()
     return () => { active = false }
-  }, [])
+  }, [studentsReloadKey])
 
   useEffect(() => {
     if (!selectedId) {
@@ -116,6 +141,15 @@ function LearningPaths() {
     return () => { active = false }
   }, [selectedId, reloadKey])
 
+  useEffect(() => {
+    const refresh = () => {
+      setStudentsReloadKey((key) => key + 1)
+      setReloadKey((key) => key + 1)
+    }
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [])
+
   const selectedStudent = students.find((student) => student.id === selectedId)
 
   return (
@@ -138,24 +172,23 @@ function LearningPaths() {
           <strong>Select a student</strong>
           <small>The roadmap is generated for the selected learner.</small>
         </div>
-        <select
-          aria-label="Select student"
+        <StudentPicker
+          students={students.map((student) => ({
+            id: student.id, name: student.name, meta: student.target_metier,
+          }))}
           value={selectedId}
-          onChange={(event) => setSelectedId(event.target.value)}
-          disabled={studentsLoading || students.length === 0}
-        >
-          {studentsLoading && <option value="">Loading students…</option>}
-          {!studentsLoading && students.length === 0 && <option value="">No students available</option>}
-          {students.map((student) => (
-            <option key={student.id} value={student.id}>{student.name}</option>
-          ))}
-        </select>
+          onChange={setSelectedId}
+          disabled={studentsLoading}
+          placeholder={studentsLoading ? 'Loading students…' : 'Search a student…'}
+        />
       </div>
 
       {error && (
         <div className="learning-paths-state learning-paths-error" role="alert">
           <p>{error}</p>
-          <button type="button" onClick={() => setReloadKey((key) => key + 1)}>
+          <button type="button" onClick={() => studentsError
+            ? setStudentsReloadKey((key) => key + 1)
+            : setReloadKey((key) => key + 1)}>
             <RefreshCw size={14} /> Retry
           </button>
         </div>
@@ -173,7 +206,7 @@ function LearningPaths() {
           <div className="learning-paths-overview">
             <div className="learning-paths-welcome">
               <span className="section-kicker">YOUR LEARNING JOURNEY</span>
-              <h2>{selectedStudent?.name ?? 'Selected student'}</h2>
+              <h2 className="bidi-isolate">{selectedStudent?.name ?? 'Selected student'}</h2>
               <p>Recommended sequence based on the learner’s current profile.</p>
             </div>
             <div className="learning-paths-stats">
@@ -192,6 +225,44 @@ function LearningPaths() {
             </div>
           </div>
 
+          {syncStateFrom(path).status === 'failed' ? (
+            <div className="crud-sync-notice crud-sync-failed" role="alert">
+              <span>
+                Synchronisation Neo4j incomplète
+                {syncStateFrom(path).warning ? ` : ${syncStateFrom(path).warning}` : ''}
+                {' '}— ce parcours peut ne pas refléter les dernières données.
+              </span>
+            </div>
+          ) : path.avertissement && (
+            <div className="crud-sync-notice" role="status">
+              <span>{path.avertissement}</span>
+            </div>
+          )}
+          {path.progression && (
+            <p className="panel-empty">
+              Progression : {path.progression.formations_terminees.length} terminée(s),{' '}
+              {path.progression.formations_restantes.length} restante(s)
+              {' '}({path.progression.pourcentage} %)
+              {path.progression.codes_inconnus.length > 0
+                ? ` · Codes hors catalogue à corriger : ${path.progression.codes_inconnus.join(', ')}`
+                : ''}
+            </p>
+          )}
+          {path.evaluation?.some((item) => item.statut === 'suffisant') && (
+            <p className="panel-empty">
+              Already sufficient, excluded from this roadmap:{' '}
+              {path.evaluation.filter((item) => item.statut === 'suffisant')
+                .map((item) => `${item.competence} ${item.niveau_actuel}/${item.niveau_requis}`)
+                .join(' · ')}
+            </p>
+          )}
+          {path.metier_alternatif && (
+            <p className="panel-empty bidi-isolate">
+              Alternative path: {path.metier_alternatif.title} (
+              {path.metier_alternatif.compatibilite} % match).{' '}
+              {path.metier_alternatif.explication}
+            </p>
+          )}
           <div className="learning-paths-roadmap">
             <div className="learning-paths-section-heading">
               <div>
@@ -209,12 +280,12 @@ function LearningPaths() {
                     <div className="roadmap-step-content">
                       <div className="roadmap-step-top">
                         <div>
-                          <strong>{formation.title}</strong>
+                          <strong className="bidi-isolate">{formation.title}</strong>
                           <small>{[formation.code, formation.level].filter(Boolean).join(' · ')}</small>
                         </div>
                         <span><Clock3 size={13} /> {formation.duration ?? 0}h</span>
                       </div>
-                      {formation.description && <p>{formation.description}</p>}
+                      {formation.description && <p className="bidi-isolate">{formation.description}</p>}
                       {formation.skills_taught && formation.skills_taught.length > 0 && (
                         <div className="learning-paths-tags">
                           {formation.skills_taught.map((skill) => <span key={skill}>{skill}</span>)}
@@ -231,7 +302,7 @@ function LearningPaths() {
               <div className="learning-paths-empty">
                 <CheckCircle2 size={25} />
                 <strong>No additional formations recommended</strong>
-                <p>The engine did not identify any remaining skill gaps that require a course in the current catalogue.</p>
+                <p>{path.raison ?? 'The engine did not identify any remaining skill gaps that require a course in the current catalogue.'}</p>
               </div>
             )}
           </div>

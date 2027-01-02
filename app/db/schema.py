@@ -16,7 +16,12 @@ COLLECTION_SCHEMAS = {
             "code": {"bsonType": "string", "minLength": 2},
             "title": {"bsonType": "string", "minLength": 2},
             "description": {"bsonType": "string"},
-            "level": {"bsonType": "string"},
+            # Même liste fermée que l'API : un niveau libre inséré en
+            # direct est refusé par MongoDB (WriteError 121 -> 422).
+            "level": {
+                "bsonType": "string",
+                "enum": ["Débutant", "Intermédiaire", "Avancé", "Expert"],
+            },
             "duration": {"bsonType": ["int", "long"], "minimum": 1},
             "skills_taught": {
                 "bsonType": "array",
@@ -42,6 +47,7 @@ COLLECTION_SCHEMAS = {
             "description": {"bsonType": "string"},
             "required_skills": {
                 "bsonType": "array",
+                "minItems": 1,
                 "items": {
                     "bsonType": "object",
                     "required": ["name", "level"],
@@ -65,7 +71,20 @@ COLLECTION_SCHEMAS = {
         ],
         "properties": {
             "name": {"bsonType": "string", "minLength": 2},
-            "email": {"bsonType": "string", "minLength": 5},
+            "email": {
+                "bsonType": "string",
+                "minLength": 5,
+                "pattern": r"^[^@\s]+@[^@\s]+\.[^@\s]+$",
+            },
+            # `statut` est la source de vérité de la présence dans le
+            # graphe ; `graph_enabled` n'en est que le reflet dérivé.
+            # Non requis ici pour ne pas bloquer d'anciens documents,
+            # mais toute valeur présente doit être valide.
+            "statut": {
+                "bsonType": "string",
+                "enum": ["actif", "archive"],
+            },
+            "graph_enabled": {"bsonType": "bool"},
             "current_skills": {
                 "bsonType": "array",
                 "items": {
@@ -216,4 +235,24 @@ def apply_mongo_schema(database: Database) -> None:
         database.etudiants,
         [("target_metier", ASCENDING)],
         name="ix_etudiants_target_metier"
+    )
+
+    # Index de performance, créés par le code d'installation (démarrage
+    # API, seed, import) et plus seulement par les scripts de mesure :
+    # une base neuve les a dès le départ.
+    # - compétence + niveau : requête mesurée de
+    #   scripts/performance_mongodb.py (Python niveau >= 3).
+    ensure_index(
+        database.etudiants,
+        [("current_skills.name", ASCENDING),
+         ("current_skills.level", ASCENDING)],
+        name="idx_etudiants_competence_niveau"
+    )
+
+    # - statut : filtre principal de l'interface (actifs/archivés),
+    #   avant en COLLSCAN sur les 918 étudiants.
+    ensure_index(
+        database.etudiants,
+        [("statut", ASCENDING)],
+        name="idx_etudiants_statut"
     )

@@ -23,10 +23,21 @@ def main():
         database = get_database()
         result = sync_graph(database, driver)
 
-        print("\n========== SYNCHRONISATION ==========")
-        print(f"Étudiants  : {result['etudiants']}")
-        print(f"Formations : {result['formations']}")
-        print(f"Métiers    : {result['metiers']}")
+        etudiants = result.get("etudiants", 0)
+        formations = result.get("formations", 0)
+        competences = result.get("competences", 0)
+        metiers = result.get("metiers", 0)
+        domaines = result.get("domaines", 0)
+        total_noeuds = etudiants + formations + competences + metiers + domaines
+
+        print("\n========== SYNCHRONISATION MongoDB -> Neo4j ==========")
+        print("Modules synchronisés :")
+        print(f"  Étudiants actifs : {etudiants}")
+        print(f"  Formations       : {formations}")
+        print(f"  Compétences      : {competences}")
+        print(f"  Métiers          : {metiers}")
+        print(f"  Domaines         : {domaines}")
+        print(f"Total des nœuds projetés dans Neo4j : {total_noeuds}")
         print("\nSynchronisation terminée avec succès.")
 
     except Exception:

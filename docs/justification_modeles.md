@@ -37,11 +37,11 @@ Les relations sont :
 - `EXIGE` : Metier vers Competence, avec le niveau requis.
 - `APPARTIENT_A` : Competence vers Domaine.
 
-Les identifiants métier sont uniques dans Neo4j : `Etudiant.id`, `Formation.code`, `Metier.code`, `Competence.nom` et `Domaine.code`. La synchronisation MongoDB → Neo4j est rejouable et utilise `MERGE` pour les nœuds et relations. Les relations gérées sont reconstruites dans une transaction afin de refléter l'état source MongoDB.
+Les identifiants métier sont uniques dans Neo4j : `Etudiant.id`, `Formation.code`, `Metier.code`, `Competence.nom` et `Domaine.code`. La synchronisation MongoDB → Neo4j est rejouable, relancée automatiquement après chaque écriture CRUD réussie (le script `scripts/sync_neo4j.py` sert à la projection initiale et au rattrapage manuel), et utilise `MERGE` pour les nœuds et relations. Dans la même transaction, les relations gérées devenues obsolètes sont réconciliées : toute relation dont la paire (source, cible) n'existe plus dans MongoDB est supprimée, afin que le graphe reflète l'état source.
 
 ## 4. Limites connues et compromis
 
-- MongoDB et Neo4j ne partagent pas une transaction distribuée. MongoDB reste la source de vérité ; Neo4j est une projection reconstruisible par synchronisation.
-- Les références logiques (`target_metier`, `completed_formations`) ne bénéficient pas de clés étrangères natives MongoDB. Leur cohérence est vérifiée dans le script de synchronisation.
+- MongoDB et Neo4j ne partagent pas une transaction distribuée. MongoDB reste la source de vérité ; Neo4j est une projection reconstruisible par synchronisation, automatique après écriture mais rattrapable manuellement si Neo4j était injoignable. Les lacunes sont calculées depuis MongoDB, le graphe servant aux chemins d'explication.
+- Les références logiques (`target_metier`, `completed_formations`) ne bénéficient pas de clés étrangères natives MongoDB. Leur cohérence est vérifiée à l'écriture par l'API et avant chaque synchronisation.
 - L'imbrication facilite la lecture mais peut entraîner une duplication si les mêmes informations détaillées sont répétées dans plusieurs documents. Le référentiel `competences` réduit ce risque.
 - Les performances doivent être mesurées sur le volume exigé par le sujet, avec `explain("executionStats")` et `PROFILE`. Les choix d'index seront ensuite justifiés par les mesures, pas seulement par leur présence.

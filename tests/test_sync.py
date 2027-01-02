@@ -124,7 +124,7 @@ def test_prepare_data_rejects_unknown_completed_formation(sample_database):
         "UNKNOWN"
     ]
 
-    with pytest.raises(ValueError, match="formation terminée introuvable"):
+    with pytest.raises(ValueError, match="formation terminée hors catalogue"):
         _prepare_data(sample_database)
 
 
@@ -142,9 +142,41 @@ def test_sync_graph_executes_transaction(sample_database):
         "metiers": 1,
         "competences": 1,
         "domaines": 1,
+        "relations_obsoletes_supprimees": 0,
+        "relations_doublons_supprimees": 0,
     }
 
     assert session.execute_write.called
 
     # Schema statements are executed before the transaction.
     assert session.run.call_count == len(__import__("app.services.sync", fromlist=["CONSTRAINTS"]).CONSTRAINTS)
+
+
+def test_reconciliation_removes_only_stale_possede_relationship(sample_database):
+    """Régression : compétence retirée d'un profil.
+
+    Le profil MongoDB ne contient plus que Python ; une ancienne relation
+    POSSEDE vers « Deep learning » doit être supprimée par la
+    réconciliation, sans jamais supprimer le nœud Competence global.
+    """
+    from app.services.sync import (
+        MANAGED_RELATIONSHIPS, RECONCILIATIONS, _reconcile_relationships,
+    )
+
+    assert [spec[0] for spec in RECONCILIATIONS] == MANAGED_RELATIONSHIPS
+
+    tx = MagicMock()
+    tx.run.return_value.consume.return_value.counters.relationships_deleted = 1
+
+    data = _prepare_data(sample_database)
+    deleted = _reconcile_relationships(tx, data)
+
+    calls = {call.args[0]: call.kwargs for call in tx.run.call_args_list}
+    possede_query = next(q for q in calls if ":POSSEDE]" in q)
+    # Seules les paires encore présentes dans MongoDB sont conservées :
+    # [student-1, Deep learning] n'y est pas, sa relation sera supprimée.
+    assert calls[possede_query]["pairs"] == [["student-1", "Python"]]
+    assert "DELETE r" in possede_query
+    # Aucune requête de réconciliation ne supprime de nœud.
+    assert all("DELETE c" not in q and "DETACH" not in q for q in calls)
+    assert deleted["POSSEDE"] == 1

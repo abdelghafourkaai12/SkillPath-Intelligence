@@ -74,7 +74,9 @@ def centrality_weighted_path(
             covered = uncovered.intersection(course.get("skills_taught", []))
             if not covered:
                 continue
-            plan = prerequisite_plan(course, by_code, skills, completed | set(selected))
+            plan = prerequisite_plan(course, by_code, skills,
+                                     completed | set(selected),
+                                     skill_levels(student))
             if plan is None:
                 continue
             plan_duration = sum(item["duration"] for item in plan)

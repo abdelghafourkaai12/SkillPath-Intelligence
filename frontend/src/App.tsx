@@ -1,5 +1,5 @@
 
-import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
 import {
   Activity,
   ArrowUpRight,
@@ -13,7 +13,6 @@ import {
   Menu,
   Network,
   Orbit,
-  Search,
   Sparkles,
   Target,
   Users,
@@ -28,10 +27,6 @@ import {
   useLocation,
 } from 'react-router-dom'
 import { api, apiEndpoints } from './services/api'
-import {
-  AddButton, ConfirmDelete, FormationForm, ItemActions, MetierForm, SyncNotice, Toast,
-  type FormationItem, type MetierItem,
-} from './components/Crud'
 import './App.css'
 
 const ObservatoryScene = lazy(() => import('./components/3d/ObservatoryScene'))
@@ -52,11 +47,14 @@ class SceneErrorBoundary extends Component<{ children: ReactNode }, { failed: bo
 
 const StudentUniverse = lazy(() => import('./components/StudentUniverse'))
 const LearningPaths = lazy(() => import('./components/LearningPaths'))
+const CataloguePage = lazy(() => import('./components/Catalogue'))
+const KnowledgeGraphPage = lazy(() => import('./components/KnowledgeGraph'))
 
 type Metrics = {
   students: number
   formations: number
   metiers: number
+  competences: number
 }
 
 type RecordItem = {
@@ -85,6 +83,7 @@ const navigation = [
       { label: 'Formations', path: '/formations', icon: GraduationCap },
       { label: 'Learning paths', path: '/learning-paths', icon: BookOpen },
       { label: 'Career targets', path: '/careers', icon: BriefcaseBusiness },
+      { label: 'Skills', path: '/competences', icon: Sparkles },
     ],
   },
   {
@@ -106,10 +105,6 @@ function getArray(data: unknown): RecordItem[] {
   }
 
   return []
-}
-
-function getName(item: RecordItem) {
-  return item.nom || item.name || item.titre || item.title || 'Untitled'
 }
 
 function LoadingState({ label = 'Loading workspace...' }: { label?: string }) {
@@ -268,6 +263,7 @@ function OverviewPage({
     { label: 'Active learners', value: metrics.students, icon: Users, note: 'Analysed in the graph' },
     { label: 'Available formations', value: metrics.formations, icon: GraduationCap, note: 'Learning catalogue' },
     { label: 'Career targets', value: metrics.metiers, icon: Target, note: 'Professional domains' },
+    { label: 'Competences', value: metrics.competences, icon: Sparkles, note: 'Skills in the catalogue' },
   ]
 
   return (
@@ -395,6 +391,12 @@ function OverviewPage({
             <span>Explore available learning resources</span>
             <ArrowUpRight size={17} className="quick-arrow" />
           </NavLink>
+          <NavLink to="/competences" className="quick-card">
+            <span className="quick-icon"><Sparkles size={20} /></span>
+            <strong>Skill catalogue</strong>
+            <span>Competencies connected to learners and careers</span>
+            <ArrowUpRight size={17} className="quick-arrow" />
+          </NavLink>
           <NavLink to="/careers" className="quick-card">
             <span className="quick-icon"><BriefcaseBusiness size={20} /></span>
             <strong>Career targets</strong>
@@ -422,271 +424,26 @@ function StudentsPage() {
   )
 }
 
-function CataloguePage({ type }: { type: 'formations' | 'careers' }) {
-  const [items, setItems] = useState<RecordItem[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(false)
-  const [query, setQuery] = useState('')
-  const [editing, setEditing] = useState<RecordItem | null | undefined>(undefined)
-  const [deleting, setDeleting] = useState<RecordItem | null>(null)
-  const [deleteBusy, setDeleteBusy] = useState(false)
-  const [toast, setToast] = useState('')
-  const [dirty, setDirty] = useState(false)
-
-  const isFormations = type === 'formations'
-  const title = isFormations ? 'Formation catalogue.' : 'Career landscape.'
-  const endpoint = isFormations ? apiEndpoints.formations : apiEndpoints.metiers
-
-  const load = () => api.get(endpoint)
-    .then((response) => { setItems(getArray(response.data)); setError(false) })
-    .catch(() => setError(true))
-    .finally(() => setLoading(false))
-
-  useEffect(() => { setLoading(true); load() }, [endpoint])
-
-  const afterChange = (message: string) => {
-    setEditing(undefined); setDeleting(null); setDirty(true); setToast(message)
-    window.setTimeout(() => setToast(''), 4000)
-    load()
-  }
-
-  const confirmDelete = async () => {
-    if (!deleting) return
-    setDeleteBusy(true)
-    try {
-      await api.delete(`${endpoint}/${deleting.id}`)
-      afterChange(isFormations ? 'Formation supprimée.' : 'Métier supprimé.')
-    } catch {
-      setToast('Suppression impossible, réessayez.')
-      window.setTimeout(() => setToast(''), 4000)
-    } finally { setDeleteBusy(false) }
-  }
-
-  const filtered = items.filter((item) =>
-    getName(item).toLowerCase().includes(query.toLowerCase()),
-  )
-
-  return (
-    <div className="page-content">
-      <PageHeading
-        eyebrow={isFormations ? 'LEARNING RESOURCES' : 'PROFESSIONAL LANDSCAPE'}
-        title={title}
-        description={
-          isFormations
-            ? 'Browse the learning resources available in your educational ecosystem.'
-            : 'Explore the professional destinations connected to the learning ecosystem.'
-        }
-      >
-        <AddButton
-          label={isFormations ? 'Ajouter une formation' : 'Ajouter un métier'}
-          onClick={() => setEditing(null)}
-        />
-      </PageHeading>
-      {dirty && <SyncNotice />}
-      <div className="catalogue-toolbar">
-        <div className="catalogue-search">
-          <Search size={17} />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={isFormations ? 'Search formations...' : 'Search career targets...'}
-          />
-        </div>
-        <span className="catalogue-count">{loading ? 'Loading...' : `${filtered.length} records`}</span>
-      </div>
-
-      {loading ? (
-        <LoadingState label="Loading catalogue..." />
-      ) : error ? (
-        <div className="empty-state">
-          <Activity size={25} />
-          <h3>Could not load data</h3>
-          <p>Check the backend connection and try again.</p>
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="empty-state">
-          <Search size={25} />
-          <h3>No matching records</h3>
-          <p>Try another search term.</p>
-        </div>
-      ) : (
-        <div className="catalogue-grid">
-          {filtered.map((item, index) => (
-            <article className="catalogue-card" key={String(item._id || item.id || index)}>
-              <div className="catalogue-card-top">
-                <span className="catalogue-card-icon">
-                  {isFormations ? <GraduationCap size={20} /> : <BriefcaseBusiness size={20} />}
-                </span>
-                <span className="catalogue-number">#{String(index + 1).padStart(2, '0')}</span>
-                <ItemActions name={getName(item)}
-                  onEdit={() => setEditing(item)} onDelete={() => setDeleting(item)} />
-              </div>
-              <h3>{getName(item)}</h3>
-              <p>{item.description || item.domaine || 'Part of the SkillPath learning ecosystem.'}</p>
-              <div className="catalogue-card-bottom">
-                <span>{isFormations ? 'LEARNING RESOURCE' : 'CAREER TARGET'}</span>
-                <ArrowUpRight size={17} />
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
-      {editing !== undefined && (isFormations ? (
-        <FormationForm item={editing as FormationItem | null}
-          onClose={() => setEditing(undefined)} onSaved={afterChange} />
-      ) : (
-        <MetierForm item={editing as MetierItem | null}
-          onClose={() => setEditing(undefined)} onSaved={afterChange} />
-      ))}
-      {deleting && (
-        <ConfirmDelete name={getName(deleting)}
-          kind={isFormations ? 'la formation' : 'le métier'} busy={deleteBusy}
-          onCancel={() => setDeleting(null)} onConfirm={confirmDelete} />
-      )}
-      <Toast message={toast} />
-    </div>
-  )
-}
-
-type GraphNode = {
-  id: string
-  labels: string[]
-  properties: Record<string, unknown>
-}
-
-type GraphEdge = {
-  id: string
-  type: string
-  source: string
-  target: string
-}
-
-function KnowledgeGraphPage() {
-  const [students, setStudents] = useState<RecordItem[]>([])
-  const [selectedId, setSelectedId] = useState('')
-  const [nodes, setNodes] = useState<GraphNode[]>([])
-  const [edges, setEdges] = useState<GraphEdge[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(false)
-
-  useEffect(() => {
-    let active = true
-    api.get(apiEndpoints.activeStudents)
-      .then((response) => {
-        if (!active) return
-        const records = getArray(response.data)
-        setStudents(records)
-        setSelectedId(String(records[0]?.id ?? ''))
-      })
-      .catch(() => { if (active) setError(true) })
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
-  }, [])
-
-  useEffect(() => {
-    if (!selectedId) return
-    let active = true
-    setLoading(true)
-    setError(false)
-    api.get(apiEndpoints.studentGraph(selectedId))
-      .then((response) => {
-        if (!active) return
-        setNodes(response.data.nodes ?? [])
-        setEdges(response.data.edges ?? [])
-      })
-      .catch(() => { if (active) setError(true) })
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
-  }, [selectedId])
-
-  const nodeName = (node: GraphNode) =>
-    String(node.properties.title ?? node.properties.name ?? node.properties.nom ??
-           node.properties.code ?? node.labels[0] ?? node.id)
-  const byId = new Map(nodes.map((node) => [node.id, node]))
-  const groups = nodes.reduce<Record<string, GraphNode[]>>((acc, node) => {
-    const label = node.labels[0] ?? 'Node'
-    acc[label] = [...(acc[label] ?? []), node]
-    return acc
-  }, {})
-
-  return (
-    <div className="page-content">
-      <PageHeading
-        eyebrow="CONNECTED KNOWLEDGE"
-        title="Knowledge graph."
-        description="Everything connected to one active learner in Neo4j: skills, completed formations and career target."
-      />
-      <div className="catalogue-toolbar">
-        <select
-          aria-label="Select student"
-          value={selectedId}
-          onChange={(event) => setSelectedId(event.target.value)}
-          disabled={students.length === 0}
-        >
-          {students.map((student) => (
-            <option key={String(student.id)} value={String(student.id)}>
-              {getName(student)}
-            </option>
-          ))}
-        </select>
-        <span className="catalogue-count">
-          {loading ? 'Loading...' : `${nodes.length} nodes · ${edges.length} relationships`}
-        </span>
-      </div>
-      {loading ? (
-        <LoadingState label="Loading graph..." />
-      ) : error ? (
-        <div className="empty-state">
-          <Activity size={25} />
-          <h3>Could not load the graph</h3>
-          <p>Check the backend and Neo4j synchronization, then try again.</p>
-        </div>
-      ) : (
-        <>
-          <section className="catalogue-grid">
-            {Object.entries(groups).map(([label, items]) => (
-              <article className="catalogue-card" key={label}>
-                <div className="catalogue-card-top">
-                  <span className="catalogue-card-icon"><Network size={20} /></span>
-                  <span className="catalogue-number">{items.length}</span>
-                </div>
-                <h3>{label}</h3>
-                <p>{items.map(nodeName).join(' · ')}</p>
-              </article>
-            ))}
-          </section>
-          <section className="catalogue-grid">
-            {edges.map((edge) => (
-              <article className="catalogue-card" key={edge.id}>
-                <h3>{edge.type}</h3>
-                <p>
-                  {byId.get(edge.source) ? nodeName(byId.get(edge.source)!) : edge.source}
-                  {' → '}
-                  {byId.get(edge.target) ? nodeName(byId.get(edge.target)!) : edge.target}
-                </p>
-              </article>
-            ))}
-          </section>
-        </>
-      )}
-    </div>
-  )
-}
-
-
 function AppLayout({
   metrics,
   connected,
   loading,
+  onNavigate,
 }: {
   metrics: Metrics
   connected: boolean
   loading: boolean
+  onNavigate: () => void
 }) {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const location = useLocation()
+
+  // No cached counts: every page entry refetches, so a create/edit/delete
+  // on any page is reflected on the Dashboard without a manual reload.
+  useEffect(() => { onNavigate() }, [location.pathname, onNavigate])
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" dir="ltr">
       <Sidebar mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
       <main className="main-area">
         <Topbar connected={connected} loading={loading} onMenu={() => setMobileOpen(true)} />
@@ -694,10 +451,26 @@ function AppLayout({
           <Route path="/" element={<OverviewPage metrics={metrics} connected={connected} loading={loading} />} />
           <Route path="/students" element={<StudentsPage />} />
           <Route path="/intelligence" element={<Navigate to="/students" replace />} />
-          <Route path="/formations" element={<CataloguePage type="formations" />} />
-          <Route path="/careers" element={<CataloguePage type="careers" />} />
-          <Route path="/learning-paths" element={<LearningPaths />} />
-          <Route path="/knowledge-graph" element={<KnowledgeGraphPage />} />
+          <Route path="/formations" element={
+            <Suspense fallback={<LoadingState label="Loading catalogue..." />}>
+              <CataloguePage type="formations" />
+            </Suspense>} />
+          <Route path="/careers" element={
+            <Suspense fallback={<LoadingState label="Loading catalogue..." />}>
+              <CataloguePage type="careers" />
+            </Suspense>} />
+          <Route path="/competences" element={
+            <Suspense fallback={<LoadingState label="Loading catalogue..." />}>
+              <CataloguePage type="competences" />
+            </Suspense>} />
+          <Route path="/learning-paths" element={
+            <Suspense fallback={<LoadingState label="Loading learning paths..." />}>
+              <LearningPaths />
+            </Suspense>} />
+          <Route path="/knowledge-graph" element={
+            <Suspense fallback={<LoadingState label="Loading knowledge graph..." />}>
+              <KnowledgeGraphPage />
+            </Suspense>} />
           <Route path="/settings" element={<Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
@@ -715,45 +488,45 @@ function App() {
     students: 0,
     formations: 0,
     metiers: 0,
+    competences: 0,
   })
   const [connected, setConnected] = useState(false)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    let active = true
-
-    async function loadData() {
-      try {
-        const [health, students, formations, metiers] = await Promise.all([
-          api.get(apiEndpoints.health),
-          api.get(apiEndpoints.activeStudents),
-          api.get(apiEndpoints.formations),
-          api.get(apiEndpoints.metiers),
-        ])
-
-        if (!active) return
-
-        setMetrics({
-          students: getArray(students.data).length,
-          formations: getArray(formations.data).length,
-          metiers: getArray(metiers.data).length,
-        })
-        setConnected(health.data.status === 'ok')
-      } catch (error) {
-        console.error('SkillPath API connection failed:', error)
-        if (active) setConnected(false)
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-
-    loadData()
-    return () => { active = false }
+  const loadData = useCallback(async () => {
+    const [health, students, formations, metiers, competences] = await Promise.allSettled([
+      api.get(apiEndpoints.health),
+      api.get(apiEndpoints.activeStudents),
+      api.get(apiEndpoints.formations),
+      api.get(apiEndpoints.metiers),
+      api.get(apiEndpoints.competences),
+    ])
+    setMetrics((current) => ({
+      students: students.status === 'fulfilled' ? getArray(students.value.data).length : current.students,
+      formations: formations.status === 'fulfilled' ? getArray(formations.value.data).length : current.formations,
+      metiers: metiers.status === 'fulfilled' ? getArray(metiers.value.data).length : current.metiers,
+      competences: competences.status === 'fulfilled' ? getArray(competences.value.data).length : current.competences,
+    }))
+    setConnected(health.status === 'fulfilled' && health.value.data.status === 'ok')
+    setLoading(false)
   }, [])
+
+  useEffect(() => {
+    void loadData()
+    // Any successful write anywhere (see services/api.ts) refreshes the
+    // Dashboard counts immediately; returning to the tab does the same.
+    const refresh = () => { void loadData() }
+    window.addEventListener('skillpath:data-changed', refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.removeEventListener('skillpath:data-changed', refresh)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [loadData])
 
   return (
     <BrowserRouter>
-      <AppLayout metrics={metrics} connected={connected} loading={loading} />
+      <AppLayout metrics={metrics} connected={connected} loading={loading} onNavigate={loadData} />
     </BrowserRouter>
   )
 }

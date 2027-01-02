@@ -19,6 +19,20 @@ export default function ObservatoryScene({ metrics }: ObservatorySceneProps) {
     const mount = mountRef.current
     if (!mount) return
 
+    // Sans WebGL, WebGLRenderer lève dans l'effet : un error boundary ne
+    // rattrape pas les effets et toute l'application devenait blanche.
+    let renderer: THREE.WebGLRenderer
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance',
+      })
+    } catch {
+      mount.textContent = '3D observatory unavailable on this device.'
+      return
+    }
+
     const scene = new THREE.Scene()
     scene.fog = new THREE.FogExp2(0xeff6f1, 0.035)
 
@@ -29,12 +43,6 @@ export default function ObservatoryScene({ metrics }: ObservatorySceneProps) {
       100
     )
     camera.position.set(0, 0, 10)
-
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: true,
-      powerPreference: 'high-performance',
-    })
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.setSize(mount.clientWidth, mount.clientHeight)

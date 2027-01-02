@@ -2,6 +2,15 @@
 
 Usage : python scripts/queries_neo4j.py
 Prérequis : docker compose up -d, seed, puis sync (voir README).
+
+Paramètres d'exemple, choisis dans data/*.json pour que chaque requête
+retourne un résultat réel : l'étudiant actif premier par ordre
+alphabétique (Adam Michel, métier visé Développeur Web Frontend),
+$skill_name = 'React' (compétence exigée par ce métier, absente de son
+profil) et $formation_code = 'REACT301' (formation qui enseigne React).
+Q2 retourne donc le chemin Adam Michel -> Développeur Web Frontend ->
+React <- REACT301. Q4, codée dans le fichier Cypher, retourne la chaîne
+DL401 -> ML301 -> DATA201 -> SQL101 (3 sauts).
 """
 
 import re
@@ -39,8 +48,11 @@ def main() -> None:
             ).single()
             params = {
                 "student_id": student["id"] if student else "",
-                "formation_code": "DL401",
-                "skill_name": "Python",
+                # REACT301 enseigne React, exigée par le métier visé par
+                # l'étudiant d'exemple : Q2, Q3 et Q5 retournent un
+                # résultat (voir l'en-tête de ce fichier).
+                "formation_code": "REACT301",
+                "skill_name": "React",
             }
             for title, statement in load_queries():
                 print("\n" + "=" * 80)

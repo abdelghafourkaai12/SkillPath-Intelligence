@@ -4,7 +4,12 @@
 // motifs complexes, OPTIONAL MATCH / WITH / WHERE / UNWIND / COLLECT,
 // agrégations. Exécution : scripts/queries_neo4j.py ou Neo4j Browser.
 // Paramètres d'exemple : $student_id (id MongoDB d'un étudiant actif),
-// $formation_code = 'DL401', $skill_name = 'Python'.
+// $formation_code = 'REACT301', $skill_name = 'React'.
+// Exemple vérifié dans data/*.json : l'étudiant actif premier par ordre
+// alphabétique est Adam Michel, il vise Développeur Web Frontend, qui
+// exige React (niveau 4, absent de son profil), et REACT301 enseigne
+// React. Q2 retourne donc ce chemin d'explication, Q3 la chaîne
+// REACT301 -> JS101/TS201 -> WEB101, Q5 la formation REACT301.
 // ============================================================================
 
 // Q1 — Lacunes de compétences d'un étudiant (motif complexe + OPTIONAL MATCH)
@@ -20,6 +25,9 @@ ORDER BY competence;
 
 // Q2 — Chemin d'explication d'une recommandation (motif multi-sauts)
 // Question : pourquoi cette formation est-elle recommandée à cet étudiant ?
+// Résultat attendu avec les paramètres d'exemple : un chemin
+// Adam Michel -VISE-> Développeur Web Frontend -EXIGE-> React
+// <-ENSEIGNE- REACT301 (Applications avec React).
 MATCH p = (student:Etudiant {id: $student_id})-[:VISE]->(job:Metier)
           -[:EXIGE]->(skill:Competence {nom: $skill_name})
           <-[:ENSEIGNE]-(formation:Formation {code: $formation_code})
@@ -33,12 +41,15 @@ ORDER BY profondeur DESC, code;
 
 // Q4 — Plus court chemin de prérequis entre deux formations
 // Question : quel est l'enchaînement le plus court de A vers B ?
-MATCH (a:Formation {code: 'PY101'}), (b:Formation {code: 'DL401'})
+// Résultat attendu : chaine = ['DL401', 'ML301', 'DATA201', 'SQL101'],
+// sauts = 3 (DL401 exige ML301, qui exige DATA201, qui exige SQL101,
+// d'après les prérequis de data/formations.json).
+MATCH (a:Formation {code: 'SQL101'}), (b:Formation {code: 'DL401'})
 MATCH p = shortestPath((b)-[:PREREQUIS*]->(a))
 RETURN [n IN nodes(p) | n.code] AS chaine, length(p) AS sauts;
 
 // Q5 — Formations qui enseignent une compétence, triées par durée
-// Question : quelles formations enseignent Python, de la plus courte à la plus longue ?
+// Question : quelles formations enseignent la compétence d'exemple, de la plus courte à la plus longue ?
 MATCH (formation:Formation)-[:ENSEIGNE]->(skill:Competence {nom: $skill_name})
 RETURN formation.code AS code, formation.title AS titre, formation.duration AS duree
 ORDER BY duree;
